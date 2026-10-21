@@ -919,8 +919,9 @@ function rQnorm(p, mu, sigma) {
 // --- log-gamma (Stirling series for x >= 15, upward recurrence below) ---
 function lgammaPos(x) {
   if (!(x > 0)) return x === 0 ? Infinity : NaN;
-  var shift = 0;
-  while (x < 15) { shift += Math.log(x); x += 1; }
+  var prod = 1;
+  while (x < 15) { prod *= x; x += 1; }
+  var shift = prod === 1 ? 0 : Math.log(prod);
   var z = 1 / (x * x);
   var series = (1 / 12 + z * (-1 / 360 + z * (1 / 1260 + z * (-1 / 1680 + z * (1 / 1188 + z * (-691 / 360360 + z * (1 / 156 + z * (-3617 / 122400)))))))) / x;
   return (x - 0.5) * Math.log(x) - x + 0.918938533204672741780329736406 + series - shift;
