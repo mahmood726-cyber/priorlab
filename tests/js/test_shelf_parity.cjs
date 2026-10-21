@@ -34,6 +34,14 @@ check('refuses inputs SHELF refuses (descending probabilities)', () => {
   const fit = page.shelfFitdist([1, 2, 3], [0.75, 0.5, 0.25], -Infinity, Infinity, 3);
   assert.strictEqual(fit.ok, false);
 });
+check('pooled density is Inf (not NaN) where one expert density is infinite', () => {
+  // SHELF: an expert Beta(0.8, 0.8) on [0, 1] has density Inf at 0; the weighted sum with a finite density is Inf.
+  const a = { family: 'beta', params: [0.8, 0.8], lower: 0, upper: 1, tdf: 3 };
+  const b = { family: 'beta', params: [30, 70], lower: 0, upper: 1, tdf: 3 };
+  const d = page.shelfDlinearpool([a, b], [0, 0.5], [1, 1]);
+  assert.strictEqual(d[0], Infinity);
+  assert.ok(isFinite(d[1]));
+});
 check('page loads no external script (works offline)', () => {
   const html = require('fs').readFileSync(path.join(__dirname, '..', '..', 'app', 'priorlab.html'), 'utf8');
   assert.ok(!/<script[^>]+src=/i.test(html), 'external <script src> present');
