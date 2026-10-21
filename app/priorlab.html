@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PriorLab - Interactive Bayesian Prior Elicitation Studio</title>
-<script src="https://cdn.plot.ly/plotly-2.35.0.min.js"></script>
 <style>
 /* ===== CSS Variables ===== */
 :root {
@@ -343,36 +342,60 @@ body.dark-mode .js-plotly-plot .plotly .modebar-btn path { fill: var(--text-seco
     <!-- Quantile Input -->
     <div class="card" id="quantileSection">
       <h3>Quantile Elicitation</h3>
-      <p class="text-sm text-muted mb-1">Specify 5 quantiles: lower bound (P5), Q1 (P25), median (P50), Q3 (P75), upper bound (P95).</p>
+      <p class="text-sm text-muted mb-1">Enter judgements P(X &le; value) = probability, in increasing order (as in SHELF). Leave a row blank to omit it. At least one probability must be below 0.4 and one above 0.6.</p>
       <div class="form-row">
         <div class="form-group">
-          <label for="qLower">Lower (P5)</label>
+          <label for="pLower">Probability 1</label>
+          <input type="number" id="pLower" step="any" min="0" max="1" value="0.05" oninput="onQuantileChange()">
+          <label for="qLower">Value 1</label>
           <input type="number" id="qLower" step="any" value="-0.8" oninput="onQuantileChange()">
         </div>
         <div class="form-group">
-          <label for="qQ1">Q1 (P25)</label>
+          <label for="pQ1">Probability 2</label>
+          <input type="number" id="pQ1" step="any" min="0" max="1" value="0.25" oninput="onQuantileChange()">
+          <label for="qQ1">Value 2</label>
           <input type="number" id="qQ1" step="any" value="-0.4" oninput="onQuantileChange()">
         </div>
         <div class="form-group">
-          <label for="qMedian">Median (P50)</label>
+          <label for="pMedian">Probability 3</label>
+          <input type="number" id="pMedian" step="any" min="0" max="1" value="0.5" oninput="onQuantileChange()">
+          <label for="qMedian">Value 3</label>
           <input type="number" id="qMedian" step="any" value="-0.2" oninput="onQuantileChange()">
         </div>
         <div class="form-group">
-          <label for="qQ3">Q3 (P75)</label>
+          <label for="pQ3">Probability 4</label>
+          <input type="number" id="pQ3" step="any" min="0" max="1" value="0.75" oninput="onQuantileChange()">
+          <label for="qQ3">Value 4</label>
           <input type="number" id="qQ3" step="any" value="0.0" oninput="onQuantileChange()">
         </div>
         <div class="form-group">
-          <label for="qUpper">Upper (P95)</label>
+          <label for="pUpper">Probability 5</label>
+          <input type="number" id="pUpper" step="any" min="0" max="1" value="0.95" oninput="onQuantileChange()">
+          <label for="qUpper">Value 5</label>
           <input type="number" id="qUpper" step="any" value="0.3" oninput="onQuantileChange()">
         </div>
       </div>
-      <div id="quantileValidation" class="text-sm mt-1"></div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="limLower">Lower limit (blank = none)</label>
+          <input type="text" id="limLower" value="" placeholder="-Inf" oninput="onQuantileChange()">
+        </div>
+        <div class="form-group">
+          <label for="limUpper">Upper limit (blank = none)</label>
+          <input type="text" id="limUpper" value="" placeholder="Inf" oninput="onQuantileChange()">
+        </div>
+        <div class="form-group">
+          <label for="tDf">Student-t degrees of freedom</label>
+          <input type="number" id="tDf" step="any" value="3" oninput="onQuantileChange()">
+        </div>
+      </div>
+      <div id="quantileValidation" class="text-sm mt-1" role="status" aria-live="polite"></div>
     </div>
 
     <!-- Roulette Section -->
     <div class="card" id="rouletteSection" style="display:none;">
       <h3>Roulette Method (SHELF)</h3>
-      <p class="text-sm text-muted mb-1">Click bins to place chips. Right-click or Shift+click to remove. Configure range and bins below.</p>
+      <p class="text-sm text-muted mb-1">Click bins to place chips. Right-click or Shift+click to remove. The range limits are used as the lower and upper parameter limits; as in SHELF, P(X &le; right edge of a bin) = share of chips up to that bin.</p>
       <div class="form-row">
         <div class="form-group">
           <label for="rouletteMin">Range Min</label>
@@ -411,20 +434,33 @@ body.dark-mode .js-plotly-plot .plotly .modebar-btn path { fill: var(--text-seco
   <div class="tab-content" id="tab-fit" role="tabpanel" aria-labelledby="tabBtn-fit">
     <div class="card">
       <h3>Fitted Distributions</h3>
-      <p class="text-sm text-muted mb-1">Six distribution families fitted to your elicited quantiles using method of moments / quantile matching.</p>
+      <p class="text-sm text-muted mb-1">Each family is fitted as in SHELF's fitdist(): its parameters minimise the sum of squared differences between the fitted and elicited probabilities (Nelder&ndash;Mead, SHELF's starting values). Gamma, log-normal and log Student-t need a lower limit; beta needs both limits; mirror families need an upper limit.</p>
       <button class="btn btn-primary" onclick="runFitting()">Fit All Distributions</button>
       <table class="fit-table mt-2" id="fitTable">
         <thead>
           <tr>
             <th>Family</th>
             <th>Parameters</th>
-            <th>KS Distance</th>
-            <th>AIC</th>
+            <th>Sum of squares</th>
             <th>Best?</th>
           </tr>
         </thead>
         <tbody id="fitTableBody"></tbody>
       </table>
+    </div>
+    <div class="card">
+      <h3>Feedback</h3>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="fbQuantiles">Fitted quantiles at probabilities</label>
+          <input type="text" id="fbQuantiles" value="0.05, 0.95" oninput="renderFeedback()">
+        </div>
+        <div class="form-group">
+          <label for="fbValues">Fitted probabilities P(X &le; x) at values (blank = elicited values)</label>
+          <input type="text" id="fbValues" value="" oninput="renderFeedback()">
+        </div>
+      </div>
+      <div id="feedbackTables" class="text-sm"></div>
     </div>
     <div class="card">
       <h3>Distribution Comparison</h3>
@@ -475,11 +511,31 @@ body.dark-mode .js-plotly-plot .plotly .modebar-btn path { fill: var(--text-seco
           <label for="aggMethod">Pooling Method</label>
           <select id="aggMethod" onchange="updateAggregation()">
             <option value="linear">Linear Pool (arithmetic mean)</option>
-            <option value="log">Logarithmic Pool (geometric mean)</option>
+            <option value="log">Logarithmic Pool (geometric mean; not a SHELF method)</option>
           </select>
+        </div>
+        <div class="form-group">
+          <label for="aggDist">Distribution used for each expert</label>
+          <select id="aggDist" onchange="updateAggregation()">
+            <option value="best">Best fitting (SHELF default)</option>
+            <option value="normal">Normal</option>
+            <option value="t">Student-t</option>
+            <option value="gamma">Gamma</option>
+            <option value="lognormal">Log-normal</option>
+            <option value="logt">Log Student-t</option>
+            <option value="beta">Beta</option>
+            <option value="mirrorgamma">Mirror gamma</option>
+            <option value="mirrorlognormal">Mirror log-normal</option>
+            <option value="mirrorlogt">Mirror log Student-t</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="poolQuantiles">Pooled quantiles at probabilities</label>
+          <input type="text" id="poolQuantiles" value="0.05, 0.25, 0.5, 0.75, 0.95" oninput="updateAggregation()">
         </div>
       </div>
       <button class="btn btn-primary mt-1" onclick="updateAggregation()">Aggregate Priors</button>
+      <div id="aggSummary" class="text-sm mt-1" role="status" aria-live="polite"></div>
     </div>
     <div class="card" id="expertComparisonCard" style="display:none;">
       <h3>Expert Comparison</h3>
@@ -561,6 +617,107 @@ body.dark-mode .js-plotly-plot .plotly .modebar-btn path { fill: var(--text-seco
 </main>
 
 <script>
+/* Minimal built-in SVG charting (replaces the Plotly CDN script so the page works offline).
+   Supports what the page draws: scatter (lines / markers / text), grouped bars and a heatmap. Same call: Plotly.newPlot(id, traces, layout). */
+var Plotly = (function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) if (attrs[k] !== undefined && attrs[k] !== null) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function nice(lo, hi, n) {
+    if (!(hi > lo)) { hi = lo + 1; lo = lo - 1; }
+    var raw = (hi - lo) / n, mag = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), r = raw / mag;
+    var step = (r < 1.5 ? 1 : r < 3 ? 2 : r < 7 ? 5 : 10) * mag, out = [];
+    for (var v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(Math.abs(v) < step * 1e-9 ? 0 : v);
+    return out;
+  }
+  function fmt(v) { var a = Math.abs(v); return (a !== 0 && (a < 1e-3 || a >= 1e5)) ? v.toExponential(1) : String(+v.toPrecision(4)); }
+  function txt(parent, x, y, s, attrs) { var t = el('text', Object.assign({ x: x, y: y }, attrs || {}), parent); t.textContent = s; return t; }
+  function newPlot(id, traces, layout) {
+    var host = typeof id === 'string' ? document.getElementById(id) : id;
+    if (!host) return;
+    layout = layout || {}; traces = traces || [];
+    var fg = (layout.font && layout.font.color) || '#1e293b', bg = layout.paper_bgcolor || '#ffffff', gridC = (layout.xaxis && layout.xaxis.gridcolor) || '#e2e8f0';
+    var W = host.clientWidth || 640, H = host.clientHeight || 400, m = { t: 36, r: 16, b: 48, l: 64 };
+    host.innerHTML = '';
+    var svg = el('svg', { width: '100%', height: H, viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'font-family': 'Segoe UI, system-ui, sans-serif', 'font-size': 11 }, host);
+    el('rect', { x: 0, y: 0, width: W, height: H, fill: bg }, svg);
+    var title = layout.title && (layout.title.text || layout.title);
+    if (title) txt(svg, W / 2, 20, title, { 'text-anchor': 'middle', fill: fg, 'font-size': 14 });
+    var pw = W - m.l - m.r, ph = H - m.t - m.b;
+    var heat = traces.filter(function (t) { return t.type === 'heatmap'; })[0];
+    if (heat) {
+      var nr = heat.z.length, nc = nr ? heat.z[0].length : 0, cw = pw / Math.max(nc, 1), ch = ph / Math.max(nr, 1);
+      var zs = [].concat.apply([], heat.z).filter(isFinite), zmin = Math.min.apply(null, zs.concat([0])), zmax = Math.max.apply(null, zs.concat([1]));
+      for (var r = 0; r < nr; r++) for (var c = 0; c < nc; c++) {
+        var z = heat.z[r][c], f = zmax > zmin ? (z - zmin) / (zmax - zmin) : 0;
+        var col = 'rgb(' + Math.round(255 - 200 * f) + ',' + Math.round(255 - 140 * f) + ',' + Math.round(255 - 60 * f) + ')';
+        el('rect', { x: m.l + c * cw, y: m.t + r * ch, width: cw, height: ch, fill: col, stroke: bg }, svg);
+        txt(svg, m.l + (c + .5) * cw, m.t + (r + .5) * ch + 4, fmt(z), { 'text-anchor': 'middle', fill: f > .6 ? '#fff' : '#111' });
+      }
+      (heat.x || []).forEach(function (s, c) { txt(svg, m.l + (c + .5) * cw, H - m.b + 16, String(s), { 'text-anchor': 'middle', fill: fg }); });
+      (heat.y || []).forEach(function (s, r) { txt(svg, m.l - 6, m.t + (r + .5) * ch + 4, String(s), { 'text-anchor': 'end', fill: fg }); });
+      return Promise.resolve(host);
+    }
+    var bars = traces.filter(function (t) { return t.type === 'bar'; });
+    var cats = [];
+    bars.forEach(function (t) { (t.x || []).forEach(function (c) { if (cats.indexOf(c) < 0) cats.push(c); }); });
+    var xs = [], ys = [];
+    traces.forEach(function (t) {
+      (t.y || []).forEach(function (v, i) { if (isFinite(v)) { ys.push(v); if (t.type !== 'bar' && isFinite(t.x[i])) xs.push(t.x[i]); } });
+    });
+    if (!ys.length) { txt(svg, W / 2, H / 2, 'No data', { 'text-anchor': 'middle', fill: fg }); return Promise.resolve(host); }
+    var ylo = Math.min.apply(null, ys.concat(bars.length ? [0] : [])), yhi = Math.max.apply(null, ys);
+    if (!bars.length && ylo > 0 && ylo < yhi * 0.25) ylo = 0;
+    var yt = nice(ylo, yhi, 5); ylo = Math.min(ylo, yt[0]); yhi = Math.max(yhi, yt[yt.length - 1]);
+    var sy = function (v) { return m.t + ph - (v - ylo) / ((yhi - ylo) || 1) * ph; };
+    var xlo = xs.length ? Math.min.apply(null, xs) : 0, xhi = xs.length ? Math.max.apply(null, xs) : 1;
+    var sx = function (v) { return m.l + (v - xlo) / ((xhi - xlo) || 1) * pw; };
+    yt.forEach(function (v) { if (v < ylo || v > yhi) return; el('line', { x1: m.l, x2: m.l + pw, y1: sy(v), y2: sy(v), stroke: gridC }, svg); txt(svg, m.l - 6, sy(v) + 4, fmt(v), { 'text-anchor': 'end', fill: fg }); });
+    if (!bars.length) nice(xlo, xhi, 6).forEach(function (v) { if (v < xlo || v > xhi) return; el('line', { x1: sx(v), x2: sx(v), y1: m.t, y2: m.t + ph, stroke: gridC }, svg); txt(svg, sx(v), m.t + ph + 16, fmt(v), { 'text-anchor': 'middle', fill: fg }); });
+    el('rect', { x: m.l, y: m.t, width: pw, height: ph, fill: 'none', stroke: fg, 'stroke-opacity': 0.4 }, svg);
+    var xlab = layout.xaxis && (layout.xaxis.title && (layout.xaxis.title.text || layout.xaxis.title));
+    var ylab = layout.yaxis && (layout.yaxis.title && (layout.yaxis.title.text || layout.yaxis.title));
+    if (xlab) txt(svg, m.l + pw / 2, H - 10, xlab, { 'text-anchor': 'middle', fill: fg });
+    if (ylab) txt(svg, 14, m.t + ph / 2, ylab, { 'text-anchor': 'middle', fill: fg, transform: 'rotate(-90 14 ' + (m.t + ph / 2) + ')' });
+    var palette = ['#0f766e', '#ef4444', '#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4'], legend = [];
+    if (bars.length) {
+      var gw = pw / cats.length, bw = gw * 0.8 / bars.length;
+      bars.forEach(function (t, k) {
+        var col = (t.marker && t.marker.color) || palette[k % palette.length];
+        t.x.forEach(function (c, i) {
+          var x0 = m.l + cats.indexOf(c) * gw + gw * 0.1 + k * bw, y0 = sy(Math.max(0, t.y[i])), y1 = sy(Math.min(0, t.y[i]));
+          el('rect', { x: x0, y: y0, width: bw, height: Math.max(0, y1 - y0), fill: col }, svg);
+        });
+        legend.push({ name: t.name, color: col, dash: null });
+      });
+      cats.forEach(function (c, i) { txt(svg, m.l + (i + .5) * gw, m.t + ph + 16, String(c), { 'text-anchor': 'middle', fill: fg }); });
+    }
+    traces.forEach(function (t, k) {
+      if (t.type === 'bar') return;
+      var col = (t.line && t.line.color) || (t.marker && t.marker.color) || palette[k % palette.length];
+      var mode = t.mode || 'lines', pts = [];
+      for (var i = 0; i < (t.x || []).length; i++) if (isFinite(t.x[i]) && isFinite(t.y[i])) pts.push([sx(t.x[i]), sy(t.y[i])]);
+      var dash = t.line && t.line.dash === 'dash' ? '6,4' : t.line && t.line.dash === 'dot' ? '2,3' : null;
+      if (mode.indexOf('lines') >= 0 && pts.length > 1) el('polyline', { points: pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' '), fill: 'none', stroke: col, 'stroke-width': (t.line && t.line.width) || 2, 'stroke-dasharray': dash }, svg);
+      if (mode.indexOf('markers') >= 0) pts.forEach(function (p) { el('circle', { cx: p[0], cy: p[1], r: 4, fill: col }, svg); });
+      if (mode.indexOf('text') >= 0 && t.text) pts.forEach(function (p, i) { txt(svg, p[0], p[1] - 8, String(t.text[i]), { 'text-anchor': 'middle', fill: fg, 'font-size': 10 }); });
+      if (t.name && t.showlegend !== false) legend.push({ name: t.name, color: col, dash: dash });
+    });
+    if (layout.showlegend !== false) legend.forEach(function (g, i) {
+      var y = m.t + 12 + i * 15, x = m.l + pw - 190;
+      el('line', { x1: x, x2: x + 18, y1: y - 4, y2: y - 4, stroke: g.color, 'stroke-width': 3, 'stroke-dasharray': g.dash }, svg);
+      txt(svg, x + 24, y, g.name, { fill: fg });
+    });
+    return Promise.resolve(host);
+  }
+  return { newPlot: newPlot, react: newPlot, purge: function (id) { var h = document.getElementById(id); if (h) h.innerHTML = ''; } };
+})();
+</script>
+<script>
 /* ===========================================================================
    PriorLab JavaScript Engine
    All Python engine logic ported to JavaScript
@@ -592,7 +749,7 @@ var EXAMPLES = {
   },
   heterogeneity: {
     name: "Between-Study Heterogeneity (Tau-squared)",
-    parameter: "tau2",
+    parameter: "tau2", lower: 0,
     description: "Expected between-study variance in treatment effect",
     experts: [
       { id: "E1", label: "Statistician", quantiles: { lower: 0.001, q1: 0.02, median: 0.08, q3: 0.20, upper: 0.50 }}
@@ -600,7 +757,7 @@ var EXAMPLES = {
   },
   baseline_risk: {
     name: "Baseline Event Rate",
-    parameter: "p0",
+    parameter: "p0", lower: 0, upper: 1,
     description: "Control group event rate for cardiovascular mortality",
     experts: [
       { id: "E1", label: "HF specialist", quantiles: { lower: 0.02, q1: 0.05, median: 0.10, q3: 0.20, upper: 0.40 }},
@@ -645,406 +802,681 @@ function normalPDF(x, mu, sigma) {
   return Math.exp(-0.5 * z * z) / (sigma * Math.sqrt(2 * Math.PI));
 }
 
-// Standard normal CDF (Abramowitz & Stegun approximation)
-function normalCDF(x) {
-  var a1 = 0.254829592, a2 = -0.284496736, a3 = 1.421413741, a4 = -1.453152027, a5 = 1.061405429;
-  var p = 0.3275911;
-  var sign = x < 0 ? -1 : 1;
-  var t = 1.0 / (1.0 + p * Math.abs(x));
-  var y = 1.0 - (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1) * t * Math.exp(-x * x / 2);
-  return 0.5 * (1.0 + sign * y);
+// ===== SHELF-compatible engine =====
+// Ports of: SHELF 1.13.0 fitdist() (least-squares fit of each family's CDF to the elicited probabilities, Nelder-Mead from
+// SHELF's starting values), expertquantiles()/expertprobs()/expertdensity() (feedback), plinearpool()/qlinearpool() (linear
+// pool); R's optim() Nelder-Mead (nmmin, src/appl/optim.c); R nmath pnorm (Cody) and qnorm (AS 241).
+// Families: normal, t, gamma, lognormal, logt, beta, mirrorgamma, mirrorlognormal, mirrorlogt (SHELF's skew-normal and
+// histogram fits are not offered).
+var SHELF_FAMILIES = ['normal', 't', 'gamma', 'lognormal', 'logt', 'beta', 'mirrorgamma', 'mirrorlognormal', 'mirrorlogt'];
+var SHELF_LABELS = { normal: 'Normal', t: 'Student-t', gamma: 'Gamma', lognormal: 'Log-normal', logt: 'Log Student-t',
+  beta: 'Beta', mirrorgamma: 'Mirror gamma', mirrorlognormal: 'Mirror log-normal', mirrorlogt: 'Mirror log Student-t' };
+var SHELF_PARAM_NAMES = { normal: ['mean', 'sd'], t: ['location', 'scale'], gamma: ['shape', 'rate'],
+  lognormal: ['mean.log.X', 'sd.log.X'], logt: ['location.log.X', 'scale.log.X'], beta: ['shape1', 'shape2'],
+  mirrorgamma: ['shape', 'rate'], mirrorlognormal: ['mean.log.X', 'sd.log.X'], mirrorlogt: ['location.log.X', 'scale.log.X'] };
+
+var M_SQRT_32 = 5.656854249492380195206754896838;
+var M_1_SQRT_2PI = 0.398942280401432677939946059934;
+var M_LN_SQRT_PI = 0.572364942924700087071713675677;
+
+// Compensated (Neumaier) summation: R's sum() accumulates in extended precision.
+function rSum(a) {
+  var s = 0, c = 0;
+  for (var i = 0; i < a.length; i++) {
+    var x = a[i], t = s + x;
+    if (Math.abs(s) >= Math.abs(x)) c += (s - t) + x; else c += (x - t) + s;
+    s = t;
+  }
+  return s + c;
 }
 
-// Normal quantile (Newton's method on normalCDF)
-function normalPPF(p) {
-  if (p <= 0) return -Infinity;
-  if (p >= 1) return Infinity;
-  // Rational approximation for initial guess
-  var t = p < 0.5 ? Math.sqrt(-2 * Math.log(p)) : Math.sqrt(-2 * Math.log(1 - p));
-  var c0 = 2.515517, c1 = 0.802853, c2 = 0.010328;
-  var d1 = 1.432788, d2 = 0.189269, d3 = 0.001308;
-  var x = t - (c0 + c1 * t + c2 * t * t) / (1 + d1 * t + d2 * t * t + d3 * t * t * t);
-  if (p < 0.5) x = -x;
-  // Newton refinement
-  for (var i = 0; i < 5; i++) {
-    var err = normalCDF(x) - p;
-    x -= err / normalPDF(x, 0, 1);
+// --- R nmath pnorm_both, lower tail, not log ---
+var PN_A = [2.2352520354606839287, 161.02823106855587881, 1067.6894854603709582, 18154.981253343561249, 0.065682337918207449113];
+var PN_B = [47.20258190468824187, 976.09855173777669322, 10260.932208618978205, 45507.789335026729956];
+var PN_C = [0.39894151208813466764, 8.8831497943883759412, 93.506656132177855979, 597.27027639480026226, 2494.5375852903726711,
+  6848.1904505362823326, 11602.651437647350124, 9842.7148383839780218, 1.0765576773720192317e-8];
+var PN_D = [22.266688044328115691, 235.38790178262499861, 1519.377599407554805, 6485.558298266760755, 18615.571640885098091,
+  34900.952721145977266, 38912.003286093271411, 19685.429676859990727];
+var PN_P = [0.21589853405795699, 0.1274011611602473639, 0.022235277870649807, 0.001421619193227893466, 2.9112874951168792e-5,
+  0.02307344176494017303];
+var PN_Q = [1.28426009614491121, 0.468238212480865118, 0.0659881378689285515, 0.00378239633202758244, 7.29751555083966205e-5];
+function pnormStd(x) {
+  if (isNaN(x)) return x;
+  var xden, xnum, temp, del, xsq, y, i, cum, ccum;
+  var eps = 2.220446049250313e-16 * 0.5;
+  y = Math.abs(x);
+  if (y <= 0.67448975) {
+    if (y > eps) {
+      xsq = x * x; xnum = PN_A[4] * xsq; xden = xsq;
+      for (i = 0; i < 3; ++i) { xnum = (xnum + PN_A[i]) * xsq; xden = (xden + PN_B[i]) * xsq; }
+    } else { xnum = xden = 0.0; }
+    temp = x * (xnum + PN_A[3]) / (xden + PN_B[3]);
+    return 0.5 + temp;
+  } else if (y <= M_SQRT_32) {
+    xnum = PN_C[8] * y; xden = y;
+    for (i = 0; i < 7; ++i) { xnum = (xnum + PN_C[i]) * y; xden = (xden + PN_D[i]) * y; }
+    temp = (xnum + PN_C[7]) / (xden + PN_D[7]);
+    xsq = Math.trunc(y * 16) / 16; del = (y - xsq) * (y + xsq);
+    cum = Math.exp(-xsq * (xsq / 2)) * Math.exp(-(del / 2)) * temp; ccum = 1.0 - cum;
+    return x > 0 ? ccum : cum;
+  } else if (-38.4674 < x && x < 8.2924) {
+    xsq = 1.0 / (x * x); xnum = PN_P[5] * xsq; xden = xsq;
+    for (i = 0; i < 4; ++i) { xnum = (xnum + PN_P[i]) * xsq; xden = (xden + PN_Q[i]) * xsq; }
+    temp = xsq * (xnum + PN_P[4]) / (xden + PN_Q[4]);
+    temp = (M_1_SQRT_2PI - temp) / y;
+    xsq = Math.trunc(x * 16) / 16; del = (x - xsq) * (x + xsq);
+    cum = Math.exp(-xsq * (xsq / 2)) * Math.exp(-(del / 2)) * temp; ccum = 1.0 - cum;
+    return x > 0 ? ccum : cum;
+  }
+  return x > 0 ? 1 : 0;
+}
+function rPnorm(x, mu, sigma) {
+  if (isNaN(x) || isNaN(mu) || isNaN(sigma)) return x + mu + sigma;
+  if (!isFinite(x) && mu === x) return NaN;
+  if (sigma <= 0) { if (sigma < 0) return NaN; return (x < mu) ? 0 : 1; }
+  var p = (x - mu) / sigma;
+  if (!isFinite(p)) return (x < mu) ? 0 : 1;
+  return pnormStd(p);
+}
+// --- R nmath qnorm (AS 241), lower tail, not log ---
+function rQnorm(p, mu, sigma) {
+  if (isNaN(p) || isNaN(mu) || isNaN(sigma)) return p + mu + sigma;
+  if (p < 0 || p > 1) return NaN;
+  if (p === 0) return -Infinity;
+  if (p === 1) return Infinity;
+  if (sigma < 0) return NaN;
+  if (sigma === 0) return mu;
+  var q = p - 0.5, r, val;
+  if (Math.abs(q) <= .425) {
+    r = .180625 - q * q;
+    val = q * (((((((r * 2509.0809287301226727 + 33430.575583588128105) * r + 67265.770927008700853) * r +
+      45921.953931549871457) * r + 13731.693765509461125) * r + 1971.5909503065514427) * r + 133.14166789178437745) * r +
+      3.387132872796366608) / (((((((r * 5226.495278852854561 + 28729.085735721942674) * r + 39307.89580009271061) * r +
+      21213.794301586595867) * r + 5394.1960214247511077) * r + 687.1870074920579083) * r + 42.313330701600911252) * r + 1.);
+  } else {
+    var lp = Math.log((q > 0) ? (0.5 - p + 0.5) : p);
+    r = Math.sqrt(-lp);
+    if (r <= 5.) {
+      r += -1.6;
+      val = (((((((r * 7.7454501427834140764e-4 + .0227238449892691845833) * r + .24178072517745061177) * r +
+        1.27045825245236838258) * r + 3.64784832476320460504) * r + 5.7694972214606914055) * r + 4.6303378461565452959) * r +
+        1.42343711074968357734) / (((((((r * 1.05075007164441684324e-9 + 5.475938084995344946e-4) * r +
+        .0151986665636164571966) * r + .14810397642748007459) * r + .68976733498510000455) * r + 1.6763848301838038494) * r +
+        2.05319162663775882187) * r + 1.);
+    } else {
+      r += -5.;
+      val = (((((((r * 2.01033439929228813265e-7 + 2.71155556874348757815e-5) * r + .0012426609473880784386) * r +
+        .026532189526576123093) * r + .29656057182850489123) * r + 1.7848265399172913358) * r + 5.4637849111641143699) * r +
+        6.6579046435011037772) / (((((((r * 2.04426310338993978564e-15 + 1.4215117583164458887e-7) * r +
+        1.8463183175100546818e-5) * r + 7.868691311456132591e-4) * r + .0148753612908506148525) * r +
+        .13692988092273580531) * r + .59983220655588793769) * r + 1.);
+    }
+    if (q < 0.0) val = -val;
+  }
+  return mu + sigma * val;
+}
+
+// --- log-gamma (Stirling series for x >= 15, upward recurrence below) ---
+function lgammaPos(x) {
+  if (!(x > 0)) return x === 0 ? Infinity : NaN;
+  var shift = 0;
+  while (x < 15) { shift += Math.log(x); x += 1; }
+  var z = 1 / (x * x);
+  var series = (1 / 12 + z * (-1 / 360 + z * (1 / 1260 + z * (-1 / 1680 + z * (1 / 1188 + z * (-691 / 360360 + z * (1 / 156 + z * (-3617 / 122400)))))))) / x;
+  return (x - 0.5) * Math.log(x) - x + 0.918938533204672741780329736406 + series - shift;
+}
+function lbeta(a, b) { return lgammaPos(a) + lgammaPos(b) - lgammaPos(a + b); }
+
+// --- regularized incomplete gamma P(a, y) ---
+function pgammaStd(y, a) {
+  if (isNaN(y) || isNaN(a)) return NaN;
+  if (y <= 0) return 0;
+  if (y === Infinity) return 1;
+  var lpre = -y + a * Math.log(y) - lgammaPos(a);
+  if (y < a + 1) {
+    var sum = 1 / a, term = 1 / a;
+    for (var n = 1; n < 100000; n++) { term *= y / (a + n); sum += term; if (Math.abs(term) < Math.abs(sum) * 1e-17) break; }
+    return Math.min(1, sum * Math.exp(lpre));
+  }
+  var FPMIN = 1e-300, b = y + 1 - a, c = 1 / FPMIN, d = 1 / b, h = d;
+  for (var i = 1; i < 100000; i++) {
+    var an = -i * (i - a); b += 2;
+    d = an * d + b; if (Math.abs(d) < FPMIN) d = FPMIN;
+    c = b + an / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+    d = 1 / d; var del = d * c; h *= del;
+    if (Math.abs(del - 1) < 1e-16) break;
+  }
+  return Math.max(0, 1 - Math.exp(lpre) * h);
+}
+function rPgamma(x, shape, rate) {          // R: pgamma(q, shape, rate) -> x / scale with scale = 1/rate
+  if (isNaN(x) || isNaN(shape) || isNaN(rate)) return NaN;
+  if (shape < 0 || rate <= 0) return NaN;
+  var scale = 1 / rate;
+  return pgammaStd(x / scale, shape);
+}
+// --- regularized incomplete beta I_x(a, b), with y = 1 - x supplied exactly ---
+function betacf(a, b, x) {
+  var FPMIN = 1e-300, qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+  if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d;
+  for (var m = 1; m < 100000; m++) {
+    var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+    d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+    d = 1 / d; h *= d * c;
+    aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+    d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+    d = 1 / d; var del = d * c; h *= del;
+    if (Math.abs(del - 1) < 1e-16) break;
+  }
+  return h;
+}
+function ibeta(x, y, a, b) {
+  if (x <= 0) return 0;
+  if (y <= 0) return 1;
+  var lbt = a * Math.log(x) + b * Math.log(y) - lbeta(a, b);
+  if (x < (a + 1) / (a + b + 2)) return Math.exp(lbt) * betacf(a, b, x) / a;
+  return 1 - Math.exp(lbt) * betacf(b, a, y) / b;
+}
+function rPbeta(x, a, b) {
+  if (isNaN(x) || isNaN(a) || isNaN(b)) return NaN;
+  if (a < 0 || b < 0) return NaN;
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  return ibeta(x, 0.5 - x + 0.5, a, b);
+}
+function rPt(x, n) {
+  if (isNaN(x) || isNaN(n)) return NaN;
+  if (n <= 0) return NaN;
+  if (!isFinite(x)) return x < 0 ? 0 : 1;
+  var x2 = x * x, den = n + x2;
+  var val = ibeta(n / den, x2 / den, n / 2, 0.5);     // P(|T| > |x|)
+  val /= 2;
+  return x > 0 ? (0.5 - val + 0.5) : val;
+}
+function rPlnorm(x, ml, sl) { if (isNaN(x) || isNaN(ml) || isNaN(sl)) return NaN; return x > 0 ? rPnorm(Math.log(x), ml, sl) : 0; }
+
+// --- densities ---
+function rDnorm(x, mu, sigma) {
+  if (isNaN(x) || isNaN(mu) || isNaN(sigma)) return NaN;
+  if (sigma <= 0) return sigma < 0 ? NaN : (x === mu ? Infinity : 0);
+  var z = (x - mu) / sigma;
+  if (!isFinite(z)) return 0;
+  return M_1_SQRT_2PI * Math.exp(-0.5 * z * z) / sigma;
+}
+function rDt(x, n) {
+  if (isNaN(x) || isNaN(n) || n <= 0) return NaN;
+  if (!isFinite(x)) return 0;
+  return Math.exp(lgammaPos((n + 1) / 2) - lgammaPos(n / 2) - 0.5 * Math.log(n) - M_LN_SQRT_PI - (n + 1) / 2 * Math.log1p(x * x / n));
+}
+function rDgamma(x, shape, rate) {
+  if (isNaN(x) || isNaN(shape) || isNaN(rate)) return NaN;
+  if (x < 0) return 0;
+  if (x === 0) { if (shape < 1) return Infinity; if (shape > 1) return 0; return rate; }
+  if (!isFinite(x)) return 0;
+  return Math.exp((shape - 1) * Math.log(x) - rate * x + shape * Math.log(rate) - lgammaPos(shape));
+}
+function rDlnorm(x, ml, sl) {
+  if (isNaN(x) || isNaN(ml) || isNaN(sl)) return NaN;
+  if (x <= 0) return 0;
+  var y = (Math.log(x) - ml) / sl;
+  return M_1_SQRT_2PI * Math.exp(-0.5 * y * y) / (x * sl);
+}
+function rDbeta(x, a, b) {
+  if (isNaN(x) || isNaN(a) || isNaN(b)) return NaN;
+  if (x < 0 || x > 1) return 0;
+  if (x === 0) { if (a < 1) return Infinity; if (a > 1) return 0; return Math.exp(-lbeta(a, b)); }
+  if (x === 1) { if (b < 1) return Infinity; if (b > 1) return 0; return Math.exp(-lbeta(a, b)); }
+  return Math.exp((a - 1) * Math.log(x) + (b - 1) * Math.log1p(-x) - lbeta(a, b));
+}
+
+// --- quantiles: safeguarded Newton on the CDF (to ~1e-15 relative) ---
+function invertCdf(F, f, p, x0, lo, hi) {
+  if (isNaN(p) || p < 0 || p > 1) return NaN;
+  var step = Math.max(1, Math.abs(x0)), k;
+  if (lo === -Infinity) { lo = x0 - step; for (k = 0; F(lo) > p && k < 2000; k++) { step *= 2; lo = x0 - step; } }
+  if (hi === Infinity) { step = Math.max(1, Math.abs(x0)); hi = x0 + step; for (k = 0; F(hi) < p && k < 2000; k++) { step *= 2; hi = x0 + step; } }
+  var x = (x0 > lo && x0 < hi) ? x0 : (lo + hi) / 2;
+  for (var it = 0; it < 400; it++) {
+    var Fx = F(x) - p;
+    if (Fx === 0) return x;
+    if (Fx < 0) lo = x; else hi = x;
+    var d = f(x), xn = x - Fx / d;
+    if (!(xn > lo && xn < hi) || !isFinite(xn)) xn = lo + (hi - lo) / 2;
+    if (Math.abs(xn - x) <= 2e-16 * Math.abs(x) || hi - lo <= 2e-16 * Math.abs(x)) return xn;
+    x = xn;
   }
   return x;
 }
-
-// Gamma function (Lanczos approximation)
-function gammaFn(z) {
-  if (z < 0.5) return Math.PI / (Math.sin(Math.PI * z) * gammaFn(1 - z));
-  z -= 1;
-  var g = 7;
-  var c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,
-           -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
-  var x = c[0];
-  for (var i = 1; i < g + 2; i++) x += c[i] / (z + i);
-  var t = z + g + 0.5;
-  return Math.sqrt(2 * Math.PI) * Math.pow(t, z + 0.5) * Math.exp(-t) * x;
+function rQt(p, n) {
+  if (p === 0) return -Infinity; if (p === 1) return Infinity;
+  if (p === 0.5) return 0;
+  return invertCdf(function (x) { return rPt(x, n); }, function (x) { return rDt(x, n); }, p, rQnorm(p, 0, 1), -Infinity, Infinity);
 }
-
-function lnGamma(z) { return Math.log(gammaFn(z)); }
-
-function betaFn(a, b) { return gammaFn(a) * gammaFn(b) / gammaFn(a + b); }
-
-// Log-normal PDF
-function lognormalPDF(x, muLog, sigmaLog) {
-  if (x <= 0) return 0;
-  var lnx = Math.log(x);
-  var z = (lnx - muLog) / sigmaLog;
-  return Math.exp(-0.5 * z * z) / (x * sigmaLog * Math.sqrt(2 * Math.PI));
+function rQgamma(p, shape, rate) {
+  if (p === 0) return 0; if (p === 1) return Infinity;
+  var scale = 1 / rate;
+  var x0 = Math.max(shape + Math.sqrt(shape) * rQnorm(p, 0, 1), shape * 1e-3);
+  var q = invertCdf(function (y) { return pgammaStd(y, shape); }, function (y) { return rDgamma(y, shape, 1); }, p, x0, 0, Infinity);
+  return q * scale;
 }
-
-// Log-normal CDF
-function lognormalCDF(x, muLog, sigmaLog) {
-  if (x <= 0) return 0;
-  return normalCDF((Math.log(x) - muLog) / sigmaLog);
+function rQbeta(p, a, b) {
+  if (p === 0) return 0; if (p === 1) return 1;
+  return invertCdf(function (x) { return rPbeta(x, a, b); }, function (x) { return rDbeta(x, a, b); }, p, a / (a + b), 0, 1);
 }
+function rQlnorm(p, ml, sl) { return Math.exp(rQnorm(p, ml, sl)); }
 
-// Gamma PDF
-function gammaPDF(x, shape, scale) {
-  if (x <= 0) return 0;
-  return Math.pow(x, shape - 1) * Math.exp(-x / scale) / (Math.pow(scale, shape) * gammaFn(shape));
-}
-
-// Gamma CDF (series expansion)
-function gammaCDF(x, shape, scale) {
-  if (x <= 0) return 0;
-  return regularizedGammaP(shape, x / scale);
-}
-
-function regularizedGammaP(a, x) {
-  if (x < 0) return 0;
-  if (x === 0) return 0;
-  if (x < a + 1) {
-    // Series expansion
-    var sum = 1.0 / a;
-    var term = 1.0 / a;
-    for (var n = 1; n < 200; n++) {
-      term *= x / (a + n);
-      sum += term;
-      if (Math.abs(term) < sum * 1e-12) break;
+// --- R optim(method = "Nelder-Mead") = nmmin(), default control ---
+function nelderMead(fn, start) {
+  var n = start.length, Bvec = start.slice(), big = 1.0e+35;
+  var abstol = -Infinity, intol = 1.4901161193847656e-08, alpha = 1, bet = 0.5, gamm = 2, maxit = 500;
+  var P = []; for (var r = 0; r <= n; r++) P.push(new Array(n + 2).fill(0));
+  var f = fn(Bvec);
+  if (!isFinite(f)) throw new Error('function cannot be evaluated at initial parameters');
+  var funcount = 1, convtol = intol * (Math.abs(f) + intol), n1 = n + 1, C = n + 2, i, j, L, H, VH, VL, VR, temp, size, oldsize, step, trystep, calcvert, fail = 0;
+  P[n1 - 1][0] = f;
+  for (i = 0; i < n; i++) P[i][0] = Bvec[i];
+  L = 1; size = 0.0; step = 0.0;
+  for (i = 0; i < n; i++) if (0.1 * Math.abs(Bvec[i]) > step) step = 0.1 * Math.abs(Bvec[i]);
+  if (step === 0.0) step = 0.1;
+  for (j = 2; j <= n1; j++) {
+    for (i = 0; i < n; i++) P[i][j - 1] = Bvec[i];
+    trystep = step;
+    while (P[j - 2][j - 1] === Bvec[j - 2]) { P[j - 2][j - 1] = Bvec[j - 2] + trystep; trystep *= 10; }
+    size += trystep;
+  }
+  oldsize = size; calcvert = true;
+  do {
+    if (calcvert) {
+      for (j = 0; j < n1; j++) if (j + 1 !== L) {
+        for (i = 0; i < n; i++) Bvec[i] = P[i][j];
+        f = fn(Bvec); if (!isFinite(f)) f = big; funcount++; P[n1 - 1][j] = f;
+      }
+      calcvert = false;
     }
-    return sum * Math.exp(-x + a * Math.log(x) - lnGamma(a));
-  } else {
-    // Continued fraction
-    return 1.0 - regularizedGammaQ(a, x);
-  }
-}
-
-function regularizedGammaQ(a, x) {
-  // Continued fraction via Lentz
-  var f = 1e-30, c = 1e-30, d = 1.0 / (x + 1 - a);
-  var h = d;
-  for (var i = 1; i <= 200; i++) {
-    var an = -i * (i - a);
-    var bn = x + 2 * i + 1 - a;
-    d = bn + an * d;
-    if (Math.abs(d) < 1e-30) d = 1e-30;
-    c = bn + an / c;
-    if (Math.abs(c) < 1e-30) c = 1e-30;
-    d = 1.0 / d;
-    var delta = c * d;
-    h *= delta;
-    if (Math.abs(delta - 1) < 1e-12) break;
-  }
-  return Math.exp(-x + a * Math.log(x) - lnGamma(a)) * h;
-}
-
-// Beta PDF
-function betaPDF(x, alpha, beta) {
-  if (x <= 0 || x >= 1) return 0;
-  return Math.pow(x, alpha - 1) * Math.pow(1 - x, beta - 1) / betaFn(alpha, beta);
-}
-
-// Beta CDF (regularized incomplete beta)
-function betaCDF(x, alpha, beta) {
-  if (x <= 0) return 0;
-  if (x >= 1) return 1;
-  return regularizedBetaI(x, alpha, beta);
-}
-
-function regularizedBetaI(x, a, b) {
-  // Lentz continued fraction
-  if (x > (a + 1) / (a + b + 2)) return 1.0 - regularizedBetaI(1 - x, b, a);
-  var lnpre = a * Math.log(x) + b * Math.log(1 - x) - Math.log(a) - lnGamma(a) - lnGamma(b) + lnGamma(a + b);
-  var f = 1.0, c = 1.0, d = 1.0;
-  for (var m = 0; m <= 200; m++) {
-    var m2 = 2 * m;
-    // Even step
-    var num;
-    if (m === 0) {
-      num = 1.0;
+    VL = P[n1 - 1][L - 1]; VH = VL; H = L;
+    for (j = 1; j <= n1; j++) if (j !== L) {
+      f = P[n1 - 1][j - 1];
+      if (f < VL) { L = j; VL = f; }
+      if (f > VH) { H = j; VH = f; }
+    }
+    if (VH <= VL + convtol || VL <= abstol) break;
+    for (i = 0; i < n; i++) {
+      temp = -P[i][H - 1];
+      for (j = 0; j < n1; j++) temp += P[i][j];
+      P[i][C - 1] = temp / n;
+    }
+    for (i = 0; i < n; i++) Bvec[i] = (1.0 + alpha) * P[i][C - 1] - alpha * P[i][H - 1];
+    f = fn(Bvec); if (!isFinite(f)) f = big; funcount++;
+    VR = f;
+    if (VR < VL) {
+      P[n1 - 1][C - 1] = f;
+      for (i = 0; i < n; i++) { f = gamm * Bvec[i] + (1 - gamm) * P[i][C - 1]; P[i][C - 1] = Bvec[i]; Bvec[i] = f; }
+      f = fn(Bvec); if (!isFinite(f)) f = big; funcount++;
+      if (f < VR) { for (i = 0; i < n; i++) P[i][H - 1] = Bvec[i]; P[n1 - 1][H - 1] = f; }
+      else { for (i = 0; i < n; i++) P[i][H - 1] = P[i][C - 1]; P[n1 - 1][H - 1] = VR; }
     } else {
-      num = m * (b - m) * x / ((a + m2 - 1) * (a + m2));
+      if (VR < VH) { for (i = 0; i < n; i++) P[i][H - 1] = Bvec[i]; P[n1 - 1][H - 1] = VR; }
+      for (i = 0; i < n; i++) Bvec[i] = (1 - bet) * P[i][H - 1] + bet * P[i][C - 1];
+      f = fn(Bvec); if (!isFinite(f)) f = big; funcount++;
+      if (f < P[n1 - 1][H - 1]) { for (i = 0; i < n; i++) P[i][H - 1] = Bvec[i]; P[n1 - 1][H - 1] = f; }
+      else if (VR >= VH) {
+        calcvert = true; size = 0.0;
+        for (j = 0; j < n1; j++) if (j + 1 !== L) {
+          for (i = 0; i < n; i++) { P[i][j] = bet * (P[i][j] - P[i][L - 1]) + P[i][L - 1]; size += Math.abs(P[i][j] - P[i][L - 1]); }
+        }
+        if (size < oldsize) oldsize = size; else { fail = 10; break; }
+      }
     }
-    d = 1.0 + num * d;
-    if (Math.abs(d) < 1e-30) d = 1e-30;
-    c = 1.0 + num / c;
-    if (Math.abs(c) < 1e-30) c = 1e-30;
-    d = 1.0 / d;
-    f *= c * d;
-    // Odd step
-    num = -((a + m) * (a + b + m) * x) / ((a + m2) * (a + m2 + 1));
-    d = 1.0 + num * d;
-    if (Math.abs(d) < 1e-30) d = 1e-30;
-    c = 1.0 + num / c;
-    if (Math.abs(c) < 1e-30) c = 1e-30;
-    d = 1.0 / d;
-    var delta = c * d;
-    f *= delta;
-    if (Math.abs(delta - 1) < 1e-10) break;
+  } while (funcount <= maxit);
+  var par = []; for (i = 0; i < n; i++) par.push(P[i][L - 1]);
+  if (funcount > maxit) fail = 1;
+  return { par: par, value: P[n1 - 1][L - 1], fail: fail, counts: funcount };
+}
+
+// --- R approx(x, y, xout, ties) with rule = 1 (NA outside), x already non-decreasing ---
+function rApprox(x, y, xout, ties) {
+  var ux = [], uy = [], i = 0;
+  while (i < x.length) {
+    var j = i, grp = [];
+    while (j < x.length && x[j] === x[i]) { grp.push(y[j]); j++; }
+    ux.push(x[i]);
+    if (grp.length === 1) uy.push(grp[0]);
+    else if (ties === 'min') uy.push(Math.min.apply(null, grp));
+    else uy.push(rSum(grp) / grp.length);
+    i = j;
   }
-  return Math.exp(lnpre) * f;
+  return xout.map(function (v) {
+    var lo = 0, hi = ux.length - 1;
+    if (isNaN(v) || v < ux[lo] || v > ux[hi]) return NaN;
+    while (lo < hi - 1) { var mid = Math.floor((lo + hi) / 2); if (v < ux[mid]) hi = mid; else lo = mid; }
+    if (v === ux[hi]) return uy[hi];
+    if (v === ux[lo]) return uy[lo];
+    return uy[lo] + (uy[hi] - uy[lo]) * ((v - ux[lo]) / (ux[hi] - ux[lo]));
+  });
+}
+// R seq(from, to, length.out = n)
+function rSeq(from, to, n) {
+  if (n === 1) return [from];
+  if (n === 2) return [from, to];
+  if (from === to) return new Array(n).fill(from);
+  var out = [from], n1 = n - 1, by = (to - from) / n1;
+  for (var k = 1; k <= n - 2; k++) out.push(from + k * by);
+  out.push(to);
+  return out;
 }
 
-// Half-Cauchy PDF
-function halfCauchyPDF(x, scale) {
-  if (x < 0) return 0;
-  return 2.0 / (Math.PI * scale * (1 + (x / scale) * (x / scale)));
-}
-
-// Half-Cauchy CDF
-function halfCauchyCDF(x, scale) {
-  if (x < 0) return 0;
-  return (2.0 / Math.PI) * Math.atan(x / scale);
-}
-
-// Student-t PDF
-function studentTPDF(x, df, loc, scale) {
-  var z = (x - loc) / scale;
-  var coeff = gammaFn((df + 1) / 2) / (Math.sqrt(df * Math.PI) * gammaFn(df / 2));
-  return coeff * Math.pow(1 + z * z / df, -(df + 1) / 2) / scale;
-}
-
-// Student-t CDF (using regularized beta)
-function studentTCDF(x, df, loc, scale) {
-  var z = (x - loc) / scale;
-  var t2 = z * z;
-  var p = 0.5 * regularizedBetaI(df / (df + t2), df / 2, 0.5);
-  return z >= 0 ? 1 - p : p;
-}
-
-// ===== Distribution Fitting =====
-
-function getQuantiles() {
-  var method = document.getElementById('elicitMethod').value;
-  if (method === 'roulette') {
-    return rouletteToQuantiles();
+// --- SHELF fitdist() for one expert ---
+function shelfCheckInputs(vals, probs, lower, upper, tdf) {
+  if (!vals || !probs || vals.length !== probs.length) return 'Each elicited value needs a probability.';
+  if (probs.length < 1) return 'need at least one elicited probability';
+  for (var i = 0; i < vals.length; i++) {
+    if (typeof vals[i] !== 'number' || !isFinite(vals[i])) return 'Elicited values must be finite numbers.';
+    if (typeof probs[i] !== 'number' || !isFinite(probs[i])) return 'Elicited probabilities must be finite numbers.';
   }
-  var lower = parseFloat(document.getElementById('qLower').value);
-  var q1 = parseFloat(document.getElementById('qQ1').value);
-  var median = parseFloat(document.getElementById('qMedian').value);
-  var q3 = parseFloat(document.getElementById('qQ3').value);
-  var upper = parseFloat(document.getElementById('qUpper').value);
-  if ([lower, q1, median, q3, upper].some(isNaN)) return null;
-  return { lower: lower, q1: q1, median: median, q3: q3, upper: upper, lower_p: 0.05, upper_p: 0.95 };
-}
-
-function validateQuantiles(q) {
-  if (!q) return "Enter valid numbers for all quantiles.";
-  if (!(q.lower < q.q1 && q.q1 < q.median && q.median < q.q3 && q.q3 < q.upper)) {
-    return "Quantiles must be strictly increasing: lower < Q1 < median < Q3 < upper.";
+  if (isNaN(lower) || isNaN(upper) || lower === Infinity || upper === -Infinity) return 'Limits must be numbers (leave blank for no limit).';
+  if (!(typeof tdf === 'number' && isFinite(tdf))) return 'Student-t degrees of freedom must be a number.';
+  if (Math.min.apply(null, probs) < 0 || Math.max.apply(null, probs) > 1) return 'probabilities must be between 0 and 1';
+  if (Math.min.apply(null, vals) < lower) return 'elicited parameter values cannot be smaller than lower parameter limit';
+  if (Math.max.apply(null, vals) > upper) return 'elicited parameter values cannot be greater than upper parameter limit';
+  if (tdf <= 0) return 'Student-t degrees of freedom must be greater than 0';
+  var inc = probs.map(function (p) { return p > 0 && p < 1; });
+  if (!inc.some(Boolean)) return 'need at least one probability between 0 and 1';
+  var pi = probs.filter(function (p, k) { return inc[k]; });
+  if (!(Math.min.apply(null, pi) < 0.4 && Math.max.apply(null, pi) > 0.6)) {
+    return 'At least one elicited probability must be below 0.4 and one above 0.6 (SHELF then fits only an exponential distribution, which this app does not offer).';
   }
+  for (i = 1; i < probs.length; i++) if (probs[i] - probs[i - 1] < 0) return 'probabilities must be specified in ascending order';
+  for (i = 1; i < vals.length; i++) if (vals[i] - vals[i - 1] <= 0) return 'parameter values must be specified in ascending order';
   return null;
 }
-
-function quantilePairs(q) {
-  return [
-    [q.lower_p || 0.05, q.lower],
-    [0.25, q.q1],
-    [0.50, q.median],
-    [0.75, q.q3],
-    [q.upper_p || 0.95, q.upper]
-  ];
-}
-
-function ksDistance(cdfFn, q) {
-  var pairs = quantilePairs(q);
-  var maxDist = 0;
-  for (var i = 0; i < pairs.length; i++) {
-    var d = Math.abs(cdfFn(pairs[i][1]) - pairs[i][0]);
-    if (d > maxDist) maxDist = d;
+function shelfFitdist(vals, probs, lower, upper, tdf) {
+  if (lower === undefined || lower === null) lower = -Infinity;
+  if (upper === undefined || upper === null) upper = Infinity;
+  if (tdf === undefined || tdf === null) tdf = 3;
+  var err = shelfCheckInputs(vals, probs, lower, upper, tdf);
+  var res = { ok: false, error: err, vals: vals, probs: probs, lower: lower, upper: upper, tdf: tdf, families: {}, best: null };
+  if (err) return res;
+  try {
+    var v = [], p = [], w = [];
+    for (var i = 0; i < probs.length; i++) if (probs[i] > 0 && probs[i] < 1) { v.push(vals[i]); p.push(probs[i]); w.push(1); }
+    var minprob = Math.min.apply(null, p), maxprob = Math.max.apply(null, p);
+    var minvals = Math.min.apply(null, v), maxvals = Math.max.apply(null, v);
+    var qfit = rApprox(p, v, [0.4, 0.5, 0.6], 'mean');
+    var l = qfit[0], u = qfit[2];
+    var minq = rQnorm(minprob, 0, 1), maxq = rQnorm(maxprob, 0, 1);
+    var m = (minvals * maxq - maxvals * minq) / (maxq - minq);
+    var vv = Math.pow((maxvals - minvals) / (maxq - minq), 2);
+    var mlog = (Math.log(minvals - lower) * maxq - Math.log(maxvals - lower) * minq) / (maxq - minq);
+    var mlogMirror = (Math.log(upper - maxvals) * (1 - minq) - Math.log(upper - minvals) * (1 - maxq)) / (maxq - minq);
+    var ssqOf = function (cdf, vals2, probs2) {
+      return function (par) {
+        var t = new Array(vals2.length);
+        for (var k = 0; k < vals2.length; k++) { var d = cdf(vals2[k], par) - probs2[k]; t[k] = w[k] * (d * d); }
+        return rSum(t);
+      };
+    };
+    var put = function (fam, fit, params) { res.families[fam] = { fitted: true, params: params, ssq: fit.value, fail: fit.fail }; };
+    var fNormal = ssqOf(function (x, par) { return rPnorm(x, par[0], Math.exp(par[1])); }, v, p);
+    var fit = nelderMead(fNormal, [m, 0.5 * Math.log(vv)]);
+    put('normal', fit, [fit.par[0], Math.exp(fit.par[1])]);
+    fit = nelderMead(ssqOf(function (x, par) { return rPt((x - par[0]) / Math.exp(par[1]), tdf); }, v, p), [m, 0.5 * Math.log(vv)]);
+    put('t', fit, [fit.par[0], Math.exp(fit.par[1])]);
+    if (lower > -Infinity) {
+      var vs1 = v.map(function (x) { return x - lower; }), ms1 = m - lower;
+      fit = nelderMead(ssqOf(function (x, par) { return rPgamma(x, Math.exp(par[0]), Math.exp(par[1])); }, vs1, p),
+        [Math.log(ms1 * ms1 / vv), Math.log(ms1 / vv)]);
+      put('gamma', fit, [Math.exp(fit.par[0]), Math.exp(fit.par[1])]);
+      var std = ((Math.log(u - lower) - Math.log(l - lower)) / 1.35);
+      fit = nelderMead(ssqOf(function (x, par) { return rPlnorm(x, par[0], Math.exp(par[1])); }, vs1, p), [mlog, Math.log(std)]);
+      put('lognormal', fit, [fit.par[0], Math.exp(fit.par[1])]);
+      fit = nelderMead(ssqOf(function (x, par) { return rPt((Math.log(x) - par[0]) / Math.exp(par[1]), tdf); }, vs1, p), [Math.log(ms1), Math.log(std)]);
+      put('logt', fit, [fit.par[0], Math.exp(fit.par[1])]);
+    }
+    if (lower > -Infinity && upper < Infinity) {
+      var rng = upper - lower;
+      var vs2 = v.map(function (x) { return (x - lower) / rng; });
+      var ms2 = (m - lower) / rng, v2 = vv / Math.pow(rng, 2);
+      var alp = Math.abs(Math.pow(ms2, 3) / v2 * (1 / ms2 - 1) - ms2), bt = Math.abs(alp / ms2 - alp);
+      if (p.every(function (pp, k) { return pp === vs2[k]; })) { alp = 1; bt = 1; }
+      fit = nelderMead(ssqOf(function (x, par) { return rPbeta(x, Math.exp(par[0]), Math.exp(par[1])); }, vs2, p), [Math.log(alp), Math.log(bt)]);
+      put('beta', fit, [Math.exp(fit.par[0]), Math.exp(fit.par[1])]);
+    }
+    if (upper < Infinity) {
+      var vm_ = v.map(function (x) { return upper - x; }), pm_ = p.map(function (x) { return 1 - x; }), mM = upper - m;
+      fit = nelderMead(ssqOf(function (x, par) { return rPgamma(x, Math.exp(par[0]), Math.exp(par[1])); }, vm_, pm_), [Math.log(mM * mM / vv), Math.log(mM / vv)]);
+      put('mirrorgamma', fit, [Math.exp(fit.par[0]), Math.exp(fit.par[1])]);
+      var stdM = ((Math.log(upper - l) - Math.log(upper - u)) / 1.35);
+      fit = nelderMead(ssqOf(function (x, par) { return rPlnorm(x, par[0], Math.exp(par[1])); }, vm_, pm_), [mlogMirror, Math.log(stdM)]);
+      put('mirrorlognormal', fit, [fit.par[0], Math.exp(fit.par[1])]);
+      fit = nelderMead(ssqOf(function (x, par) { return rPt((Math.log(x) - par[0]) / Math.exp(par[1]), tdf); }, vm_, pm_), [Math.log(mM), Math.log(stdM)]);
+      put('mirrorlogt', fit, [fit.par[0], Math.exp(fit.par[1])]);
+    }
+  } catch (e) {
+    return { ok: false, error: 'SHELF would stop here: ' + e.message, vals: vals, probs: probs, lower: lower, upper: upper, tdf: tdf, families: {}, best: null };
   }
-  return maxDist;
+  var best = null, bestSsq = Infinity;
+  SHELF_FAMILIES.forEach(function (f) {
+    if (!res.families[f]) res.families[f] = { fitted: false };
+    else if (res.families[f].ssq < bestSsq) { bestSsq = res.families[f].ssq; best = f; }
+  });
+  res.ok = true; res.best = best;
+  return res;
 }
 
-function makeGrid(q, n) {
-  n = n || 200;
-  var span = q.upper - q.lower;
-  return linspace(q.lower - 0.2 * span, q.upper + 0.2 * span, n);
+// --- one expert's chosen distribution (SHELF expertquantiles/expertprobs/expertdensity semantics) ---
+function shelfExpert(fit, family) {
+  var fam = family === 'best' || !family ? fit.best : family;
+  if (!fit.families[fam] || !fit.families[fam].fitted) return null;
+  return { family: fam, params: fit.families[fam].params.slice(), lower: fit.lower, upper: fit.upper, tdf: fit.tdf };
 }
-
-function fitNormal(q) {
-  var mu = q.median;
-  var sigma = (q.q3 - q.q1) / (2 * 0.6745);
-  sigma = Math.max(sigma, 1e-6);
-  var grid = makeGrid(q);
-  var pdf = grid.map(function(x) { return normalPDF(x, mu, sigma); });
-  var ks = ksDistance(function(x) { return normalCDF((x - mu) / sigma); }, q);
-  var pairs = quantilePairs(q);
-  var loglik = 0;
-  for (var i = 0; i < pairs.length; i++) {
-    var lp = Math.log(normalPDF(pairs[i][1], mu, sigma));
-    if (isFinite(lp)) loglik += lp;
+function shelfQ(e, q) {
+  var a = e.params[0], b = e.params[1], df = e.tdf;
+  var xl = e.lower === -Infinity ? 0 : e.lower, xu = e.upper;
+  switch (e.family) {
+    case 'normal': return rQnorm(q, a, b);
+    case 't': return a + b * rQt(q, df);
+    case 'gamma': return xl + rQgamma(q, a, b);
+    case 'lognormal': return xl + rQlnorm(q, a, b);
+    case 'logt': return xl + Math.exp(a + b * rQt(q, df));
+    case 'beta': xu = e.upper === Infinity ? 1 : e.upper; return xl + (xu - xl) * rQbeta(q, a, b);
+    case 'mirrorgamma': return xu - rQgamma(1 - q, a, b);
+    case 'mirrorlognormal': return xu - rQlnorm(1 - q, a, b);
+    case 'mirrorlogt': return xu - Math.exp(a + b * rQt(1 - q, df));
   }
-  var aic = -2 * loglik + 2 * 2;
-  return {
-    family: "Normal", params: { mu: +mu.toFixed(6), sigma: +sigma.toFixed(6) },
-    ks: +ks.toFixed(6), aic: +aic.toFixed(2), grid: grid, pdf: pdf,
-    paramStr: "mu=" + mu.toFixed(3) + ", sigma=" + sigma.toFixed(3)
-  };
+  return NaN;
+}
+function shelfP(e, x) {
+  var a = e.params[0], b = e.params[1], df = e.tdf;
+  var xl = e.lower === -Infinity ? 0 : e.lower, xu = e.upper;
+  switch (e.family) {
+    case 'normal': return rPnorm(x, a, b);
+    case 't': return rPt((x - a) / b, df);
+    case 'gamma': return rPgamma(x - xl, a, b);
+    case 'lognormal': return rPlnorm(x - xl, a, b);
+    case 'logt': return x <= xl ? 0 : rPt((Math.log(Math.abs(x - xl)) - a) / b, df);
+    case 'beta': xu = e.upper === Infinity ? 1 : e.upper; return rPbeta((x - xl) / (xu - xl), a, b);
+    case 'mirrorgamma': return 1 - rPgamma(xu - x, a, b);
+    case 'mirrorlognormal': return 1 - rPlnorm(xu - x, a, b);
+    case 'mirrorlogt': return x >= xu ? 1 : 1 - rPt((Math.log(Math.abs(xu - x)) - a) / b, df);
+  }
+  return NaN;
+}
+function shelfD(e, x) {
+  var a = e.params[0], b = e.params[1], df = e.tdf;
+  var xl = e.lower === -Infinity ? 0 : e.lower, xu = e.upper;
+  switch (e.family) {
+    case 'normal': return rDnorm(x, a, b);
+    case 't': return rDt((x - a) / b, df) / b;
+    case 'gamma': return rDgamma(x - xl, a, b);
+    case 'lognormal': return rDlnorm(x - xl, a, b);
+    case 'logt': return x <= xl ? 0 : rDt((Math.log(Math.abs(x - xl)) - a) / b, df) / ((x - xl) * b);
+    case 'beta': xu = e.upper === Infinity ? 1 : e.upper; return 1 / (xu - xl) * rDbeta((x - xl) / (xu - xl), a, b);
+    case 'mirrorgamma': return rDgamma(xu - x, a, b);
+    case 'mirrorlognormal': return rDlnorm(xu - x, a, b);
+    case 'mirrorlogt': return x >= xu ? 0 : rDt((Math.log(Math.abs(xu - x)) - a) / b, df) / ((xu - x) * b);
+  }
+  return NaN;
 }
 
-function fitLognormal(q) {
-  if (q.median <= 0) return { family: "Log-Normal", params: {}, ks: 999, aic: 1e6, grid: [], pdf: [], paramStr: "N/A (median <= 0)" };
-  var muLog = Math.log(q.median);
-  var sigmaLog;
-  if (q.q3 > 0 && q.q1 > 0) {
-    sigmaLog = (Math.log(q.q3) - Math.log(q.q1)) / (2 * 0.6745);
+// --- linear pool (SHELF plinearpool / qlinearpool) ---
+function shelfCheckWeights(w) {
+  if (!w.every(function (x) { return typeof x === 'number' && isFinite(x); })) return 'Expert weights must be numbers.';
+  if (Math.min.apply(null, w) < 0 || Math.max.apply(null, w) <= 0) return 'expert weights must be non-negative, and at least one weight must be greater than 0.';
+  return null;
+}
+function shelfPlinearpool(experts, x, w) {
+  var err = shelfCheckWeights(w); if (err) throw new Error(err);
+  var sw = rSum(w), wn = w.map(function (z) { return z / sw; });
+  return x.map(function (xx) { return rSum(experts.map(function (e, i) { return shelfP(e, xx) * wn[i]; })); });
+}
+function shelfQlinearpool(experts, q, w) {
+  return q.map(function (qq) {
+    var qi = experts.map(function (e) { return shelfQ(e, qq); });
+    var mn = Math.min.apply(null, qi), mx = Math.max.apply(null, qi);
+    var x = rSeq(mn - Math.abs(0.001 * mn), mx + Math.abs(0.001 * mx), 10000);
+    var px = shelfPlinearpool(experts, x, w);
+    return rApprox(px, x, [qq], 'min')[0];
+  });
+}
+function shelfDlinearpool(experts, x, w) {
+  var err = shelfCheckWeights(w); if (err) throw new Error(err);
+  var sw = rSum(w), wn = w.map(function (z) { return z / sw; });
+  return x.map(function (xx) { return rSum(experts.map(function (e, i) { return wn[i] * shelfD(e, xx); })); });
+}
+
+// --- SHELF elicit() roulette: chips -> (values, probabilities) ---
+function shelfRoulette(chips, lower, upper) {
+  var nb = chips.length, bw = (upper - lower) / nb;
+  var right = rSeq(lower + bw, upper, nb), total = 0, cum = 0, vals = [], probs = [];
+  chips.forEach(function (c) { total += c; });
+  if (!(total > 0)) return null;
+  for (var i = 0; i < nb; i++) {
+    cum += chips[i];
+    var pr = cum / total;
+    if (pr > 0 && pr < 1) { vals.push(right[i]); probs.push(pr); }
+  }
+  return { vals: vals, probs: probs, lower: lower, upper: upper };
+}
+
+// --- R code for a fitted distribution (full precision; evaluates the density at x) ---
+function rNum(x) { return x === Infinity ? 'Inf' : x === -Infinity ? '-Inf' : String(x); }
+function shelfRCode(e, name, fit) {
+  var a = String(e.params[0]), b = String(e.params[1]), df = String(e.tdf);
+  var L = String(e.lower === -Infinity ? 0 : e.lower), U = String(e.upper === Infinity ? 1 : e.upper), body;
+  switch (e.family) {
+    case 'normal': body = 'dnorm(x, mean = ' + a + ', sd = ' + b + ')'; break;
+    case 't': body = 'dt((x - ' + a + ') / ' + b + ', df = ' + df + ') / ' + b; break;
+    case 'gamma': body = 'dgamma(x - ' + L + ', shape = ' + a + ', rate = ' + b + ')'; break;
+    case 'lognormal': body = 'dlnorm(x - ' + L + ', meanlog = ' + a + ', sdlog = ' + b + ')'; break;
+    case 'logt': body = 'ifelse(x > ' + L + ', dt((log(abs(x - ' + L + ')) - ' + a + ') / ' + b + ', df = ' + df + ') / ((x - ' + L + ') * ' + b + '), 0)'; break;
+    case 'beta': body = '1 / (' + U + ' - ' + L + ') * dbeta((x - ' + L + ') / (' + U + ' - ' + L + '), shape1 = ' + a + ', shape2 = ' + b + ')'; break;
+    case 'mirrorgamma': body = 'dgamma(' + U + ' - x, shape = ' + a + ', rate = ' + b + ')'; break;
+    case 'mirrorlognormal': body = 'dlnorm(' + U + ' - x, meanlog = ' + a + ', sdlog = ' + b + ')'; break;
+    case 'mirrorlogt': body = 'ifelse(x < ' + U + ', dt((log(abs(' + U + ' - x)) - ' + a + ') / ' + b + ', df = ' + df + ') / ((' + U + ' - x) * ' + b + '), 0)'; break;
+  }
+  return '# Prior for ' + (name || 'theta') + ': ' + SHELF_LABELS[e.family] + ' fitted by least squares (SHELF fitdist method)\n' +
+    'prior_density <- function(x) ' + body + '\n' +
+    (fit ? '# Refit in R: fit <- SHELF::fitdist(vals = c(' + fit.vals.map(rNum).join(', ') + '), probs = c(' +
+      fit.probs.map(rNum).join(', ') + '), lower = ' + rNum(fit.lower) + ', upper = ' + rNum(fit.upper) + ', tdf = ' + rNum(fit.tdf) + ')\n' : '');
+}
+
+// ===== Page inputs -> SHELF fit =====
+// Strict number parsing: the whole field must be a number (no trailing text).
+function strictNumber(s) {
+  s = String(s === undefined || s === null ? '' : s).trim();
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s)) return NaN;
+  return Number(s);
+}
+function parseLimit(s, def) {
+  s = String(s === undefined || s === null ? '' : s).trim();
+  if (s === '') return def;
+  if (/^[+-]?inf(inity)?$/i.test(s)) return s.charAt(0) === '-' ? -Infinity : Infinity;
+  return strictNumber(s);
+}
+function parseNumberList(s) {
+  s = String(s || '').trim();
+  if (s === '') return [];
+  return s.split(/[,;\s]+/).filter(function (t) { return t !== ''; }).map(strictNumber);
+}
+var Q_ROWS = [['pLower', 'qLower'], ['pQ1', 'qQ1'], ['pMedian', 'qMedian'], ['pQ3', 'qQ3'], ['pUpper', 'qUpper']];
+
+// Returns { vals, probs, lower, upper, tdf } (+ summaries used by the Advanced tab), or null if nothing was entered.
+function getQuantiles() {
+  var method = document.getElementById('elicitMethod').value;
+  var tdf = strictNumber(document.getElementById('tDf').value);
+  var q;
+  if (method === 'roulette') {
+    q = rouletteToQuantiles();
+    if (!q) return null;
+    q.tdf = tdf;
   } else {
-    sigmaLog = 0.5;
+    var vals = [], probs = [];
+    Q_ROWS.forEach(function (r) {
+      var ps = document.getElementById(r[0]).value, vs = document.getElementById(r[1]).value;
+      if (String(ps).trim() === '' && String(vs).trim() === '') return;
+      probs.push(strictNumber(ps)); vals.push(strictNumber(vs));
+    });
+    if (!vals.length) return null;
+    q = { vals: vals, probs: probs,
+          lower: parseLimit(document.getElementById('limLower').value, -Infinity),
+          upper: parseLimit(document.getElementById('limUpper').value, Infinity), tdf: tdf };
   }
-  sigmaLog = Math.max(sigmaLog, 1e-6);
-  var grid = makeGrid(q);
-  var pdf = grid.map(function(x) { return lognormalPDF(x, muLog, sigmaLog); });
-  var ks = ksDistance(function(x) { return lognormalCDF(x, muLog, sigmaLog); }, q);
-  var pairs = quantilePairs(q);
-  var loglik = 0;
-  for (var i = 0; i < pairs.length; i++) {
-    var lp = Math.log(Math.max(lognormalPDF(pairs[i][1], muLog, sigmaLog), 1e-300));
-    if (isFinite(lp)) loglik += lp;
-  }
-  var aic = -2 * loglik + 2 * 2;
-  return {
-    family: "Log-Normal", params: { mu_log: +muLog.toFixed(6), sigma_log: +sigmaLog.toFixed(6) },
-    ks: +ks.toFixed(6), aic: +aic.toFixed(2), grid: grid, pdf: pdf,
-    paramStr: "mu_log=" + muLog.toFixed(3) + ", sigma_log=" + sigmaLog.toFixed(3)
-  };
+  addQuantileSummaries(q);
+  return q;
 }
-
-function fitGamma(q) {
-  if (q.median <= 0) return { family: "Gamma", params: {}, ks: 999, aic: 1e6, grid: [], pdf: [], paramStr: "N/A (median <= 0)" };
-  var meanEst = q.median;
-  var varEst = Math.pow((q.q3 - q.q1) / 1.349, 2);
-  varEst = Math.max(varEst, 1e-6);
-  var shape = (meanEst * meanEst) / varEst;
-  var scale = varEst / meanEst;
-  shape = Math.max(shape, 0.1);
-  scale = Math.max(scale, 1e-6);
-  var grid = makeGrid(q);
-  var pdf = grid.map(function(x) { return gammaPDF(x, shape, scale); });
-  var ks = ksDistance(function(x) { return gammaCDF(x, shape, scale); }, q);
-  var pairs = quantilePairs(q);
-  var loglik = 0;
-  for (var i = 0; i < pairs.length; i++) {
-    var lp = Math.log(Math.max(gammaPDF(pairs[i][1], shape, scale), 1e-300));
-    if (isFinite(lp)) loglik += lp;
-  }
-  var aic = -2 * loglik + 2 * 2;
-  return {
-    family: "Gamma", params: { shape: +shape.toFixed(6), scale: +scale.toFixed(6) },
-    ks: +ks.toFixed(6), aic: +aic.toFixed(2), grid: grid, pdf: pdf,
-    paramStr: "shape=" + shape.toFixed(3) + ", scale=" + scale.toFixed(3)
-  };
+function addQuantileSummaries(q) {
+  var ok = q.vals.every(isFinite) && q.probs.every(isFinite);
+  var s = ok && q.vals.length > 1 ? rApprox(q.probs, q.vals, [0.25, 0.5, 0.75], 'mean') : [NaN, NaN, NaN];
+  q.q1 = s[0]; q.median = s[1]; q.q3 = s[2];
+  return q;
 }
-
-function fitBeta(q) {
-  if (q.lower < 0 || q.upper > 1) return { family: "Beta", params: {}, ks: 999, aic: 1e6, grid: [], pdf: [], paramStr: "N/A (range outside [0,1])" };
-  var meanEst = q.median;
-  var varEst = Math.pow((q.q3 - q.q1) / 1.349, 2);
-  varEst = Math.min(varEst, meanEst * (1 - meanEst) * 0.99);
-  varEst = Math.max(varEst, 1e-6);
-  var common = meanEst * (1 - meanEst) / varEst - 1;
-  common = Math.max(common, 0.1);
-  var alpha = meanEst * common;
-  var betaP = (1 - meanEst) * common;
-  alpha = Math.max(alpha, 0.1);
-  betaP = Math.max(betaP, 0.1);
-  var grid = makeGrid(q);
-  var pdf = grid.map(function(x) { return betaPDF(x, alpha, betaP); });
-  var ks = ksDistance(function(x) { return betaCDF(x, alpha, betaP); }, q);
-  var pairs = quantilePairs(q);
-  var loglik = 0;
-  for (var i = 0; i < pairs.length; i++) {
-    var lp = Math.log(Math.max(betaPDF(pairs[i][1], alpha, betaP), 1e-300));
-    if (isFinite(lp)) loglik += lp;
-  }
-  var aic = -2 * loglik + 2 * 2;
-  return {
-    family: "Beta", params: { alpha: +alpha.toFixed(6), beta: +betaP.toFixed(6) },
-    ks: +ks.toFixed(6), aic: +aic.toFixed(2), grid: grid, pdf: pdf,
-    paramStr: "alpha=" + alpha.toFixed(3) + ", beta=" + betaP.toFixed(3)
-  };
+function validateQuantiles(q) {
+  if (!q) return 'Enter at least one probability and value.';
+  return shelfCheckInputs(q.vals, q.probs, q.lower, q.upper, q.tdf);
 }
-
-function fitHalfCauchy(q) {
-  if (q.median <= 0) return { family: "Half-Cauchy", params: {}, ks: 999, aic: 1e6, grid: [], pdf: [], paramStr: "N/A (median <= 0)" };
-  var scale = q.median;
-  var grid = makeGrid(q);
-  var pdf = grid.map(function(x) { return halfCauchyPDF(x, scale); });
-  var ks = ksDistance(function(x) { return halfCauchyCDF(x, scale); }, q);
-  var pairs = quantilePairs(q);
-  var loglik = 0;
-  for (var i = 0; i < pairs.length; i++) {
-    var lp = Math.log(Math.max(halfCauchyPDF(pairs[i][1], scale), 1e-300));
-    if (isFinite(lp)) loglik += lp;
-  }
-  var aic = -2 * loglik + 2 * 1;
-  return {
-    family: "Half-Cauchy", params: { scale: +scale.toFixed(6) },
-    ks: +ks.toFixed(6), aic: +aic.toFixed(2), grid: grid, pdf: pdf,
-    paramStr: "scale=" + scale.toFixed(3)
-  };
+function fmtNum(x, d) { return isFinite(x) ? String(+x.toPrecision(d || 4)) : String(x); }
+function namedParams(e) {
+  var o = {}, names = SHELF_PARAM_NAMES[e.family];
+  o[names[0]] = e.params[0]; o[names[1]] = e.params[1];
+  if (e.family === 't' || e.family === 'logt' || e.family === 'mirrorlogt') o.df = e.tdf;
+  if (e.family === 'normal') { o.mu = e.params[0]; o.sigma = e.params[1]; }   // used by the Advanced tab
+  return o;
 }
-
-function fitT(q) {
-  var sigma = (q.q3 - q.q1) / (2 * 0.6745);
-  sigma = Math.max(sigma, 1e-6);
-  var bestKS = Infinity, bestDF = 5, bestScale = sigma;
-  var dfCandidates = [1, 2, 3, 5, 10, 20, 30];
-  for (var di = 0; di < dfCandidates.length; di++) {
-    var df = dfCandidates[di];
-    var sc = df > 2 ? sigma * Math.sqrt(df / (df - 2)) : sigma;
-    var ks = ksDistance(function(x) { return studentTCDF(x, df, q.median, sc); }, q);
-    if (ks < bestKS) { bestKS = ks; bestDF = df; bestScale = sc; }
-  }
-  var grid = makeGrid(q);
-  var finalDF = bestDF, finalScale = bestScale;
-  var pdf = grid.map(function(x) { return studentTPDF(x, finalDF, q.median, finalScale); });
-  var pairs = quantilePairs(q);
-  var loglik = 0;
-  for (var i = 0; i < pairs.length; i++) {
-    var lp = Math.log(Math.max(studentTPDF(pairs[i][1], finalDF, q.median, finalScale), 1e-300));
-    if (isFinite(lp)) loglik += lp;
-  }
-  var aic = -2 * loglik + 2 * 3;
-  return {
-    family: "Student-t", params: { df: finalDF, loc: +q.median.toFixed(6), scale: +finalScale.toFixed(6) },
-    ks: +bestKS.toFixed(6), aic: +aic.toFixed(2), grid: grid, pdf: pdf,
-    paramStr: "df=" + finalDF + ", loc=" + q.median.toFixed(3) + ", scale=" + finalScale.toFixed(3)
-  };
+function paramString(e) {
+  var names = SHELF_PARAM_NAMES[e.family];
+  var s = names[0] + '=' + fmtNum(e.params[0]) + ', ' + names[1] + '=' + fmtNum(e.params[1]);
+  if (e.family === 't' || e.family === 'logt' || e.family === 'mirrorlogt') s += ', df=' + fmtNum(e.tdf);
+  return s;
 }
-
+// Plot range for one or more fitted distributions: 0.1% to 99.9% quantiles, within finite limits.
+function densityGrid(experts, n) {
+  var lo = Infinity, hi = -Infinity;
+  experts.forEach(function (e) {
+    var a = shelfQ(e, 0.001), b = shelfQ(e, 0.999);
+    if (isFinite(e.lower)) a = Math.max(a, e.lower);
+    if (isFinite(e.upper)) b = Math.min(b, e.upper);
+    if (a < lo) lo = a; if (b > hi) hi = b;
+  });
+  return linspace(lo, hi, n || 200);
+}
+function makeFitRow(fit, fam, grid) {
+  var e = shelfExpert(fit, fam);
+  var g = grid || densityGrid([e], 200);
+  return { key: fam, family: SHELF_LABELS[fam], expert: e, params: namedParams(e), paramStr: paramString(e),
+           ssq: fit.families[fam].ssq, grid: g, pdf: g.map(function (x) { return shelfD(e, x); }), fit: fit };
+}
+// All fitted families (sorted by sum of squares); empty list if SHELF would not fit.
 function fitAllDistributions(q) {
-  var fits = [fitNormal(q), fitGamma(q), fitHalfCauchy(q), fitT(q)];
-  var ln = fitLognormal(q);
-  if (ln.ks < 900) fits.push(ln);
-  var bt = fitBeta(q);
-  if (bt.ks < 900) fits.push(bt);
-  fits.sort(function(a, b) { return a.ks - b.ks; });
-  return fits;
+  var fit = shelfFitdist(q.vals, q.probs, q.lower, q.upper, q.tdf);
+  if (!fit.ok) return [];
+  var rows = SHELF_FAMILIES.filter(function (f) { return fit.families[f].fitted; }).map(function (f) { return makeFitRow(fit, f); });
+  rows.sort(function (a, b) { return a.ssq - b.ssq; });
+  rows.fit = fit;
+  return rows;
 }
-
 function selectBestFit(fits) {
-  var best = fits[0];
-  for (var i = 1; i < fits.length; i++) {
-    if (fits[i].ks < best.ks) best = fits[i];
-  }
-  return best;
+  if (!fits || !fits.length) return null;
+  for (var i = 0; i < fits.length; i++) if (fits[i].key === fits.fit.best) return fits[i];
+  return fits[0];
 }
 
 // ===== Roulette =====
@@ -1146,40 +1578,12 @@ function updateRouletteInfo() {
   document.getElementById('rouletteTotalChips').value = total;
 }
 
+// SHELF elicit() convention: P(X <= right edge of bin i) = chips in bins 1..i / total chips; the range gives the limits.
 function rouletteToQuantiles() {
-  var chips = appState.rouletteChips;
-  var edges = appState.rouletteBinEdges;
-  var total = chips.reduce(function(a, b) { return a + b; }, 0);
-  if (total <= 0) return null;
-
-  var probs = chips.map(function(c) { return c / total; });
-  var midpoints = [];
-  for (var i = 0; i < chips.length; i++) {
-    midpoints.push((edges[i] + edges[i + 1]) / 2);
-  }
-
-  var cumProb = [];
-  var running = 0;
-  for (var i2 = 0; i2 < probs.length; i2++) {
-    running += probs[i2];
-    cumProb.push(running);
-  }
-
-  function interpQ(targetP) {
-    for (var j = 0; j < cumProb.length; j++) {
-      if (cumProb[j] >= targetP) {
-        if (j === 0) return midpoints[0];
-        var frac = cumProb[j] !== cumProb[j - 1] ? (targetP - cumProb[j - 1]) / (cumProb[j] - cumProb[j - 1]) : 0;
-        return midpoints[j - 1] + frac * (midpoints[j] - midpoints[j - 1]);
-      }
-    }
-    return midpoints[midpoints.length - 1];
-  }
-
-  return {
-    lower: interpQ(0.05), q1: interpQ(0.25), median: interpQ(0.50),
-    q3: interpQ(0.75), upper: interpQ(0.95), lower_p: 0.05, upper_p: 0.95
-  };
+  var min = strictNumber(document.getElementById('rouletteMin').value);
+  var max = strictNumber(document.getElementById('rouletteMax').value);
+  if (!(min < max) || !appState.rouletteChips.length) return null;
+  return shelfRoulette(appState.rouletteChips, min, max);
 }
 
 // ===== Aggregation =====
@@ -1253,40 +1657,66 @@ function gridPosterior(grid, priorPDF, thetaData, seData) {
 // ===== Export Generation =====
 
 function generateRCode(exportObj) {
-  var f = exportObj.family;
-  var p = exportObj.params;
-  var name = exportObj.parameter || "theta";
-  if (f === "Normal") return "# Prior for " + name + "\nprior <- dnorm(x, mean = " + (p.mu || 0) + ", sd = " + (p.sigma || 1) + ")";
-  if (f === "Log-Normal") return "# Prior for " + name + "\nprior <- dlnorm(x, meanlog = " + (p.mu_log || 0) + ", sdlog = " + (p.sigma_log || 1) + ")";
-  if (f === "Gamma") return "# Prior for " + name + "\nprior <- dgamma(x, shape = " + (p.shape || 1) + ", scale = " + (p.scale || 1) + ")";
-  if (f === "Beta") return "# Prior for " + name + "\nprior <- dbeta(x, shape1 = " + (p.alpha || 1) + ", shape2 = " + (p.beta || 1) + ")";
-  if (f === "Half-Cauchy") return "# Prior for " + name + "\nprior <- dcauchy(x, location = 0, scale = " + (p.scale || 1) + ") * 2 * (x >= 0)";
-  if (f === "Student-t") return "# Prior for " + name + "\nprior <- dt((x - " + (p.loc || 0) + ") / " + (p.scale || 1) + ", df = " + (p.df || 3) + ") / " + (p.scale || 1);
-  return "# Prior for " + name + " (" + f + ")\n# Params: " + JSON.stringify(p);
+  return shelfRCode(exportObj.expert, exportObj.parameter || 'theta', exportObj.fit);
 }
 
 function generatePythonCode(exportObj) {
-  var f = exportObj.family;
-  var p = exportObj.params;
-  var name = exportObj.parameter || "theta";
-  if (f === "Normal") return "from scipy.stats import norm\nprior = norm(loc=" + (p.mu || 0) + ", scale=" + (p.sigma || 1) + ")  # " + name;
-  if (f === "Log-Normal") return "from scipy.stats import lognorm\nimport numpy as np\nprior = lognorm(s=" + (p.sigma_log || 1) + ", scale=np.exp(" + (p.mu_log || 0) + "))  # " + name;
-  if (f === "Gamma") return "from scipy.stats import gamma\nprior = gamma(a=" + (p.shape || 1) + ", scale=" + (p.scale || 1) + ")  # " + name;
-  if (f === "Beta") return "from scipy.stats import beta\nprior = beta(a=" + (p.alpha || 1) + ", b=" + (p.beta || 1) + ")  # " + name;
-  if (f === "Half-Cauchy") return "from scipy.stats import halfcauchy\nprior = halfcauchy(scale=" + (p.scale || 1) + ")  # " + name;
-  if (f === "Student-t") return "from scipy.stats import t\nprior = t(df=" + (p.df || 3) + ", loc=" + (p.loc || 0) + ", scale=" + (p.scale || 1) + ")  # " + name;
-  return "# Prior for " + name + " (" + f + "): " + JSON.stringify(p);
+  var e = exportObj.expert, name = exportObj.parameter || 'theta';
+  var a = String(e.params[0]), b = String(e.params[1]), df = String(e.tdf);
+  var L = String(e.lower === -Infinity ? 0 : e.lower), U = String(e.upper);
+  var head = '# Prior for ' + name + ': ' + SHELF_LABELS[e.family] + ' (SHELF fitdist least squares)\n';
+  switch (e.family) {
+    case 'normal': return head + 'from scipy.stats import norm\nprior = norm(loc=' + a + ', scale=' + b + ')';
+    case 't': return head + 'from scipy.stats import t\nprior = t(df=' + df + ', loc=' + a + ', scale=' + b + ')';
+    case 'gamma': return head + 'from scipy.stats import gamma\nprior = gamma(a=' + a + ', loc=' + L + ', scale=1/' + b + ')';
+    case 'lognormal': return head + 'from scipy.stats import lognorm\nimport numpy as np\nprior = lognorm(s=' + b + ', loc=' + L + ', scale=np.exp(' + a + '))';
+    case 'beta': return head + 'from scipy.stats import beta\nprior = beta(a=' + a + ', b=' + b + ', loc=' + L + ', scale=' + U + ' - ' + L + ')';
+    case 'logt': return head + '# X = ' + L + ' + exp(Y), Y ~ Student-t(df=' + df + ', loc=' + a + ', scale=' + b + ')\nfrom scipy.stats import t\nY = t(df=' + df + ', loc=' + a + ', scale=' + b + ')';
+    case 'mirrorgamma': return head + '# X = ' + U + ' - Y\nfrom scipy.stats import gamma\nY = gamma(a=' + a + ', scale=1/' + b + ')';
+    case 'mirrorlognormal': return head + '# X = ' + U + ' - Y\nfrom scipy.stats import lognorm\nimport numpy as np\nY = lognorm(s=' + b + ', scale=np.exp(' + a + '))';
+    case 'mirrorlogt': return head + '# X = ' + U + ' - exp(Y)\nfrom scipy.stats import t\nY = t(df=' + df + ', loc=' + a + ', scale=' + b + ')';
+  }
+  return head;
 }
 
-// ===== SHA-256 Hash =====
+// ===== SHA-256 (FIPS 180-4) =====
 function sha256Hex(str) {
-  // Simple djb2-based hash for browser (no crypto dependency requirement)
-  var hash = 5381;
-  for (var i = 0; i < str.length; i++) {
-    hash = ((hash << 5) + hash) + str.charCodeAt(i);
-    hash = hash & hash; // Convert to 32-bit
+  var K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01,
+    0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f,
+    0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70,
+    0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
+    0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+  var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  var bytes = [], i, j;
+  var s = unescape(encodeURIComponent(str));                        // UTF-8
+  for (i = 0; i < s.length; i++) bytes.push(s.charCodeAt(i));
+  var bitLen = bytes.length * 8;
+  bytes.push(0x80);
+  while (bytes.length % 64 !== 56) bytes.push(0);
+  var hi = Math.floor(bitLen / 0x100000000), lo = bitLen >>> 0;
+  bytes.push((hi >>> 24) & 255, (hi >>> 16) & 255, (hi >>> 8) & 255, hi & 255, (lo >>> 24) & 255, (lo >>> 16) & 255, (lo >>> 8) & 255, lo & 255);
+  var rotr = function (x, n) { return (x >>> n) | (x << (32 - n)); };
+  for (i = 0; i < bytes.length; i += 64) {
+    var w = new Array(64);
+    for (j = 0; j < 16; j++) w[j] = (bytes[i + 4 * j] << 24) | (bytes[i + 4 * j + 1] << 16) | (bytes[i + 4 * j + 2] << 8) | bytes[i + 4 * j + 3];
+    for (j = 16; j < 64; j++) {
+      var s0 = rotr(w[j - 15], 7) ^ rotr(w[j - 15], 18) ^ (w[j - 15] >>> 3);
+      var s1 = rotr(w[j - 2], 17) ^ rotr(w[j - 2], 19) ^ (w[j - 2] >>> 10);
+      w[j] = (w[j - 16] + s0 + w[j - 7] + s1) | 0;
+    }
+    var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+    for (j = 0; j < 64; j++) {
+      var S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25), ch = (e & f) ^ (~e & g);
+      var t1 = (h + S1 + ch + K[j] + w[j]) | 0;
+      var S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22), maj = (a & b) ^ (a & c) ^ (b & c);
+      var t2 = (S0 + maj) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;
+    H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
   }
-  return Math.abs(hash).toString(16).padStart(8, '0').slice(0, 16);
+  return H.map(function (x) { return ('00000000' + (x >>> 0).toString(16)).slice(-8); }).join('');
 }
 
 // ===== UI Event Handlers =====
@@ -1303,7 +1733,6 @@ function switchTab(tabId) {
   document.getElementById('tabBtn-' + tabId).classList.add('active');
   document.getElementById('tabBtn-' + tabId).setAttribute('aria-selected', 'true');
 
-  // Auto-fit on tab switch
   if (tabId === 'fit' && appState.fittedDistributions.length === 0) {
     runFitting();
   }
@@ -1314,7 +1743,6 @@ function switchTab(tabId) {
     updateExport();
   }
   if (tabId === 'advanced') {
-    // Auto-run all advanced panels if experts exist
     if (appState.experts.length >= 2) {
       runAdvancedDivergence();
       runAdvancedSensitivity();
@@ -1338,7 +1766,6 @@ function toggleDarkMode() {
   appState.darkMode = !appState.darkMode;
   document.body.classList.toggle('dark-mode', appState.darkMode);
   document.getElementById('darkModeBtn').textContent = appState.darkMode ? 'Light Mode' : 'Dark Mode';
-  // Re-render charts with appropriate theme
   updateElicitChart();
   if (appState.fittedDistributions.length > 0) plotFitChart();
 }
@@ -1347,15 +1774,19 @@ function onParamChange() {
   appState.quantiles = getQuantiles();
 }
 
+function escapeHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
 function onQuantileChange() {
   var q = getQuantiles();
   var validation = document.getElementById('quantileValidation');
   if (validation) {
     var err = validateQuantiles(q);
     if (err) {
-      validation.innerHTML = '<span style="color:var(--danger)">' + err + '</span>';
+      validation.innerHTML = '<span style="color:var(--danger)">' + escapeHtml(err) + '</span>';
     } else {
-      validation.innerHTML = '<span style="color:var(--success)">Valid quantiles.</span>';
+      validation.innerHTML = '<span style="color:var(--success)">Valid judgements (' + q.vals.length + ' probabilities).</span>';
     }
   }
   appState.quantiles = q;
@@ -1370,22 +1801,20 @@ function updateElicitChart() {
     Plotly.newPlot('elicitChart', [], getPlotLayout('Density Preview'), { responsive: true });
     return;
   }
-  // Quick Normal fit for preview
-  var fit = fitNormal(q);
+  var fits = fitAllDistributions(q);
+  var best = selectBestFit(fits);
+  if (!best) {
+    Plotly.newPlot('elicitChart', [], getPlotLayout('Density Preview'), { responsive: true });
+    return;
+  }
   var traces = [{
-    x: fit.grid, y: fit.pdf, type: 'scatter', mode: 'lines',
-    name: 'Normal approx', line: { color: '#0f766e', width: 2 }
+    x: best.grid, y: best.pdf, type: 'scatter', mode: 'lines',
+    name: best.family + ' (best fit)', line: { color: '#0f766e', width: 2 }
   }];
-
-  // Add quantile markers
-  var pairs = quantilePairs(q);
-  var markerX = pairs.map(function(p) { return p[1]; });
-  var markerY = markerX.map(function(x) { return normalPDF(x, fit.params.mu, fit.params.sigma); });
   traces.push({
-    x: markerX, y: markerY, type: 'scatter', mode: 'markers',
-    name: 'Quantiles', marker: { color: '#ef4444', size: 10, symbol: 'diamond' }
+    x: q.vals, y: q.vals.map(function (x) { return shelfD(best.expert, x); }), type: 'scatter', mode: 'markers',
+    name: 'Elicited values', marker: { color: '#ef4444', size: 10, symbol: 'diamond' }
   });
-
   Plotly.newPlot('elicitChart', traces, getPlotLayout('Density Preview'), { responsive: true });
 }
 
@@ -1407,15 +1836,22 @@ function getPlotLayout(title) {
 
 function runFitting() {
   var q = getQuantiles();
-  if (!q || validateQuantiles(q)) {
-    alert('Please enter valid quantiles first.');
+  var err = validateQuantiles(q);
+  if (err) {
+    alert(err);
     return;
   }
   var fits = fitAllDistributions(q);
+  if (!fits.length) {
+    var f = shelfFitdist(q.vals, q.probs, q.lower, q.upper, q.tdf);
+    alert(f.error || 'No distribution could be fitted.');
+    return;
+  }
   appState.fittedDistributions = fits;
   appState.bestFit = selectBestFit(fits);
   renderFitTable(fits);
   plotFitChart();
+  renderFeedback();
 }
 
 function renderFitTable(fits) {
@@ -1425,41 +1861,64 @@ function renderFitTable(fits) {
     var f = fits[i];
     var tr = document.createElement('tr');
     if (f === appState.bestFit) tr.className = 'best-fit';
-    tr.innerHTML = '<td>' + f.family + '</td><td>' + f.paramStr + '</td><td>' + f.ks.toFixed(4) + '</td><td>' + (f.aic < 1e5 ? f.aic.toFixed(1) : 'N/A') + '</td><td>' + (f === appState.bestFit ? 'Best' : '') + '</td>';
+    tr.innerHTML = '<td>' + f.family + '</td><td>' + f.paramStr + '</td><td>' + f.ssq.toExponential(3) + '</td><td>' + (f === appState.bestFit ? 'Best' : '') + '</td>';
     tbody.appendChild(tr);
   }
 }
 
+// SHELF feedback(): fitted quantiles and fitted probabilities for every fitted family (3 significant digits, as SHELF prints).
+function feedbackTable(fits, levels, values) {
+  return {
+    levels: levels, values: values,
+    quantiles: fits.map(function (f) { return { key: f.key, family: f.family, q: levels.map(function (p) { return shelfQ(f.expert, p); }) }; }),
+    probabilities: fits.map(function (f) { return { key: f.key, family: f.family, p: values.map(function (x) { return shelfP(f.expert, x); }) }; })
+  };
+}
+function renderFeedback() {
+  var box = document.getElementById('feedbackTables');
+  var fits = appState.fittedDistributions;
+  if (!box) return;
+  if (!fits || !fits.length) { box.innerHTML = ''; return; }
+  var levels = parseNumberList(document.getElementById('fbQuantiles').value);
+  var values = parseNumberList(document.getElementById('fbValues').value);
+  if (!values.length) values = fits.fit.vals.slice();
+  if (levels.some(function (p) { return !(p >= 0 && p <= 1); }) || values.some(function (x) { return !isFinite(x); })) {
+    box.innerHTML = '<span style="color:var(--danger)">Probabilities must be numbers between 0 and 1, and values must be numbers.</span>';
+    return;
+  }
+  var fb = feedbackTable(fits, levels, values);
+  appState.feedback = fb;
+  var head = '<tr><th>Family</th>';
+  var h1 = head + levels.map(function (p) { return '<th>q(' + p + ')</th>'; }).join('') + '</tr>';
+  var h2 = head + values.map(function (x) { return '<th>P(X &le; ' + x + ')</th>'; }).join('') + '</tr>';
+  var r1 = fb.quantiles.map(function (r) { return '<tr><td>' + r.family + '</td>' + r.q.map(function (v) { return '<td>' + fmtNum(v, 3) + '</td>'; }).join('') + '</tr>'; }).join('');
+  var r2 = fb.probabilities.map(function (r) { return '<tr><td>' + r.family + '</td>' + r.p.map(function (v) { return '<td>' + fmtNum(v, 3) + '</td>'; }).join('') + '</tr>'; }).join('');
+  box.innerHTML = '<p class="mt-1"><strong>Fitted quantiles</strong></p><table class="fit-table">' + h1 + r1 + '</table>' +
+    '<p class="mt-1"><strong>Fitted probabilities</strong></p><table class="fit-table">' + h2 + r2 + '</table>';
+}
+
 function plotFitChart() {
   var fits = appState.fittedDistributions;
-  var colors = ['#0f766e', '#ef4444', '#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899'];
+  var colors = ['#0f766e', '#ef4444', '#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16', '#64748b'];
+  var grid = densityGrid(fits.map(function (f) { return f.expert; }), 300);
   var traces = [];
   for (var i = 0; i < fits.length; i++) {
-    if (fits[i].grid.length === 0) continue;
+    var e = fits[i].expert;
     traces.push({
-      x: fits[i].grid, y: fits[i].pdf, type: 'scatter', mode: 'lines',
+      x: grid, y: grid.map(function (x) { return shelfD(e, x); }), type: 'scatter', mode: 'lines',
       name: fits[i].family + (fits[i] === appState.bestFit ? ' (Best)' : ''),
       line: { color: colors[i % colors.length], width: fits[i] === appState.bestFit ? 3 : 1.5,
               dash: fits[i] === appState.bestFit ? 'solid' : 'dot' }
     });
   }
-
-  // Add quantile markers
-  var q = getQuantiles();
-  if (q) {
-    var pairs = quantilePairs(q);
-    traces.push({
-      x: pairs.map(function(p) { return p[1]; }),
-      y: new Array(pairs.length).fill(0),
-      type: 'scatter', mode: 'markers+text',
-      name: 'Elicited Quantiles',
-      marker: { color: '#1e293b', size: 8, symbol: 'triangle-up' },
-      text: pairs.map(function(p) { return 'P' + (p[0] * 100).toFixed(0); }),
-      textposition: 'top center',
-      textfont: { size: 10 }
-    });
-  }
-
+  var q = fits.fit;
+  traces.push({
+    x: q.vals, y: new Array(q.vals.length).fill(0),
+    type: 'scatter', mode: 'markers+text', name: 'Elicited values',
+    marker: { color: '#1e293b', size: 8, symbol: 'triangle-up' },
+    text: q.probs.map(function (p) { return 'P' + +(p * 100).toPrecision(3); }),
+    textposition: 'top center', textfont: { size: 10 }
+  });
   Plotly.newPlot('fitChart', traces, getPlotLayout('Distribution Comparison'), { responsive: true });
 }
 
@@ -1469,6 +1928,7 @@ function updatePosteriorPreview() {
 
   if (appState.fittedDistributions.length === 0) {
     var fits = fitAllDistributions(q);
+    if (!fits.length) return;
     appState.fittedDistributions = fits;
     appState.bestFit = selectBestFit(fits);
   }
@@ -1476,23 +1936,18 @@ function updatePosteriorPreview() {
   var best = appState.bestFit;
   if (!best || best.grid.length === 0) return;
 
-  var thetaData = parseFloat(document.getElementById('dataTheta').value);
-  var seData = parseFloat(document.getElementById('dataSE').value);
-  if (isNaN(thetaData) || isNaN(seData) || seData <= 0) return;
+  var thetaData = strictNumber(document.getElementById('dataTheta').value);
+  var seData = strictNumber(document.getElementById('dataSE').value);
+  if (!isFinite(thetaData) || !isFinite(seData) || seData <= 0) return;
 
   var grid = best.grid;
   var priorPDF = best.pdf;
-
-  // Grid posterior
   var postPDF = gridPosterior(grid, priorPDF, thetaData, seData);
+  var likPDF = grid.map(function (x) { return normalPDF(x, thetaData, seData); });
 
-  // Likelihood
-  var likPDF = grid.map(function(x) { return normalPDF(x, thetaData, seData); });
-
-  // Conjugate update (for summary)
   var conjResult = null;
-  if (best.family === 'Normal') {
-    conjResult = conjugateNormalUpdate(best.params.mu, best.params.sigma, thetaData, seData);
+  if (best.key === 'normal') {
+    conjResult = conjugateNormalUpdate(best.params.mean, best.params.sd, thetaData, seData);
   }
 
   var traces = [
@@ -1500,10 +1955,8 @@ function updatePosteriorPreview() {
     { x: grid, y: likPDF, type: 'scatter', mode: 'lines', name: 'Likelihood', line: { color: '#f59e0b', width: 2, dash: 'dash' } },
     { x: grid, y: postPDF, type: 'scatter', mode: 'lines', name: 'Posterior', line: { color: '#ef4444', width: 3 } }
   ];
-
   Plotly.newPlot('posteriorChart', traces, getPlotLayout('Prior-Posterior Overlay'), { responsive: true });
 
-  // Summary
   var summary = document.getElementById('posteriorSummary');
   if (conjResult) {
     summary.innerHTML = '<strong>Conjugate Normal Update:</strong> Posterior mean = ' + conjResult.mu_post.toFixed(4) +
@@ -1511,29 +1964,32 @@ function updatePosteriorPreview() {
       ', 95% CI: [' + conjResult.ci_lo.toFixed(4) + ', ' + conjResult.ci_hi.toFixed(4) + ']' +
       ', Shrinkage = ' + (conjResult.shrinkage * 100).toFixed(1) + '% toward data';
   } else {
-    summary.innerHTML = '<strong>Grid posterior</strong> computed numerically (non-conjugate prior: ' + best.family + ').';
+    summary.innerHTML = '<strong>Grid posterior</strong> computed numerically over the plotted range of the prior (' + best.family + ').';
   }
 }
 
 // ===== Multi-Expert =====
 
+function makeExpert(id, label, q) {
+  var fit = shelfFitdist(q.vals, q.probs, q.lower, q.upper, q.tdf);
+  if (!fit.ok) return { error: fit.error };
+  var fits = SHELF_FAMILIES.filter(function (f) { return fit.families[f].fitted; }).map(function (f) { return makeFitRow(fit, f); });
+  fits.fit = fit;
+  var qc = addQuantileSummaries({ vals: q.vals.slice(), probs: q.probs.slice(), lower: q.lower, upper: q.upper, tdf: q.tdf });
+  return { id: id, label: label, quantiles: qc, fit: fit, bestFit: selectBestFit(fits), allFits: fits, weight: 1.0 };
+}
+
 function addExpert() {
   var q = getQuantiles();
-  if (!q || validateQuantiles(q)) {
-    alert('Please enter valid quantiles first.');
+  var err = validateQuantiles(q);
+  if (err) {
+    alert(err);
     return;
   }
   var name = document.getElementById('newExpertName').value.trim() || ('Expert ' + (appState.experts.length + 1));
-  var fits = fitAllDistributions(q);
-  var best = selectBestFit(fits);
-  appState.experts.push({
-    id: 'E' + (appState.experts.length + 1),
-    label: name,
-    quantiles: JSON.parse(JSON.stringify(q)),
-    bestFit: best,
-    allFits: fits,
-    weight: 1.0
-  });
+  var ex = makeExpert('E' + (appState.experts.length + 1), name, q);
+  if (ex.error) { alert(ex.error); return; }
+  appState.experts.push(ex);
   document.getElementById('newExpertName').value = '';
   renderExperts();
 }
@@ -1550,9 +2006,9 @@ function renderExperts() {
     var e = appState.experts[i];
     var card = document.createElement('div');
     card.className = 'expert-card';
-    card.innerHTML = '<div class="expert-header"><span class="expert-name">' + e.label + ' (' + e.id + ')</span>' +
+    card.innerHTML = '<div class="expert-header"><span class="expert-name">' + escapeHtml(e.label) + ' (' + e.id + ')</span>' +
       '<button class="btn btn-danger btn-sm" onclick="removeExpert(' + i + ')">Remove</button></div>' +
-      '<div class="text-sm text-muted">Best fit: ' + e.bestFit.family + ' (' + e.bestFit.paramStr + '), KS=' + e.bestFit.ks.toFixed(4) + '</div>' +
+      '<div class="text-sm text-muted">Best fit: ' + e.bestFit.family + ' (' + e.bestFit.paramStr + '), sum of squares=' + e.bestFit.ssq.toExponential(3) + '</div>' +
       '<div class="text-sm mt-1"><label>Weight: <input type="range" class="weight-slider" min="0" max="2" step="0.1" value="' + e.weight + '" oninput="updateExpertWeight(' + i + ', this.value)"> <span id="weightVal' + i + '">' + e.weight.toFixed(1) + '</span></label></div>';
     container.appendChild(card);
   }
@@ -1560,50 +2016,74 @@ function renderExperts() {
   var showAgg = appState.experts.length >= 2;
   document.getElementById('aggregationCard').style.display = showAgg ? 'block' : 'none';
   document.getElementById('expertComparisonCard').style.display = appState.experts.length > 0 ? 'block' : 'none';
-
-  if (appState.experts.length > 0) plotExpertComparison();
+  appState.aggregated = null;
   if (showAgg) updateAggregation();
+  else if (appState.experts.length > 0) { setCommonGrid(appState.experts.map(function (e) { return e.bestFit.expert; })); plotExpertComparison(); }
 }
 
 function updateExpertWeight(idx, val) {
   appState.experts[idx].weight = parseFloat(val);
   document.getElementById('weightVal' + idx).textContent = parseFloat(val).toFixed(1);
+  if (appState.experts.length >= 2) updateAggregation();
+}
+
+// Every expert's density is evaluated on one common grid (pooled and compared pointwise).
+function setCommonGrid(dists) {
+  var grid = densityGrid(dists, 400);
+  appState.experts.forEach(function (e) {
+    e.bestFit.grid = grid;
+    e.bestFit.pdf = grid.map(function (x) { return shelfD(e.bestFit.expert, x); });
+  });
+  return grid;
 }
 
 function updateAggregation() {
   if (appState.experts.length < 2) return;
-
   var method = document.getElementById('aggMethod').value;
-  var totalWeight = appState.experts.reduce(function(s, e) { return s + e.weight; }, 0);
-  var weights = appState.experts.map(function(e) { return e.weight / totalWeight; });
-
-  // Use common grid
-  var grid = appState.experts[0].bestFit.grid;
-  var pdfs = appState.experts.map(function(e) { return e.bestFit.pdf; });
-
-  var aggPDF;
-  if (method === 'log') {
-    aggPDF = logPool(pdfs, grid, weights);
-  } else {
-    aggPDF = linearPool(pdfs, grid, weights);
+  var dist = document.getElementById('aggDist').value || 'best';
+  var summary = document.getElementById('aggSummary');
+  var weights = appState.experts.map(function (e) { return e.weight; });
+  var werr = shelfCheckWeights(weights);
+  var dists = appState.experts.map(function (e) { return shelfExpert(e.fit, dist); });
+  var missing = appState.experts.filter(function (e, i) { return !dists[i]; }).map(function (e) { return e.label; });
+  if (werr || missing.length) {
+    appState.aggregated = null;
+    if (summary) summary.innerHTML = '<span style="color:var(--danger)">' + escapeHtml(werr || ('The ' + SHELF_LABELS[dist] + ' distribution was not fitted for: ' + missing.join(', ') + ' (check the limits).')) + '</span>';
+    plotExpertComparison();
+    return;
   }
-
-  appState.aggregated = { method: method, weights: weights, grid: grid, pdf: aggPDF };
+  var grid = setCommonGrid(dists);
+  var pdfs = dists.map(function (d) { return grid.map(function (x) { return shelfD(d, x); }); });
+  var aggPDF, pooledQ = null, levels = parseNumberList(document.getElementById('poolQuantiles').value);
+  if (method === 'log') {
+    var sw = rSum(weights);
+    aggPDF = logPool(pdfs, grid, weights.map(function (w) { return w / sw; }));
+  } else {
+    aggPDF = shelfDlinearpool(dists, grid, weights);
+    if (levels.length && levels.every(function (p) { return p > 0 && p < 1; })) pooledQ = shelfQlinearpool(dists, levels, weights);
+  }
+  appState.aggregated = { method: method, dist: dist, weights: weights, experts: dists, grid: grid, pdf: aggPDF, levels: levels, quantiles: pooledQ };
+  if (summary) {
+    summary.innerHTML = method === 'log' ? 'Logarithmic pool (normalised numerically on the plotted range; not part of SHELF).' :
+      '<strong>Linear pool</strong> (weights ' + weights.map(function (w) { return fmtNum(w / rSum(weights), 3); }).join(', ') + '): ' +
+      (pooledQ ? levels.map(function (p, i) { return 'q(' + p + ') = ' + fmtNum(pooledQ[i], 4); }).join(', ') : 'enter probabilities strictly between 0 and 1 for pooled quantiles');
+  }
   plotExpertComparison();
 }
 
 function plotExpertComparison() {
   var colors = ['#3b82f6', '#ef4444', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4'];
   var traces = [];
+  var dist = (document.getElementById('aggDist') || {}).value || 'best';
   for (var i = 0; i < appState.experts.length; i++) {
     var e = appState.experts[i];
-    if (e.bestFit.grid.length === 0) continue;
+    var d = appState.aggregated ? appState.aggregated.experts[i] : e.bestFit.expert;
+    var grid = appState.aggregated ? appState.aggregated.grid : e.bestFit.grid;
     traces.push({
-      x: e.bestFit.grid, y: e.bestFit.pdf, type: 'scatter', mode: 'lines',
-      name: e.label, line: { color: colors[i % colors.length], width: 1.5 }
+      x: grid, y: grid.map(function (x) { return shelfD(d, x); }), type: 'scatter', mode: 'lines',
+      name: e.label + ' (' + SHELF_LABELS[d.family] + ')', line: { color: colors[i % colors.length], width: 1.5, dash: 'dash' }
     });
   }
-
   if (appState.aggregated) {
     traces.push({
       x: appState.aggregated.grid, y: appState.aggregated.pdf,
@@ -1612,11 +2092,12 @@ function plotExpertComparison() {
       line: { color: '#0f766e', width: 3 }
     });
   }
-
   Plotly.newPlot('expertChart', traces, getPlotLayout('Expert Comparison'), { responsive: true });
 }
 
 // ===== Export =====
+
+function infJSON(k, v) { return v === Infinity ? 'Inf' : v === -Infinity ? '-Inf' : v; }
 
 function updateExport() {
   if (appState.fittedDistributions.length === 0) {
@@ -1629,92 +2110,66 @@ function updateExport() {
 
   var paramName = document.getElementById('paramName').value || 'theta';
   var paramDesc = document.getElementById('paramDesc').value || '';
+  var fit = best.fit, e = best.expert;
+  var params = {}, names = SHELF_PARAM_NAMES[e.family];
+  params[names[0]] = e.params[0]; params[names[1]] = e.params[1];
+  if (e.family === 't' || e.family === 'logt' || e.family === 'mirrorlogt') params.df = e.tdf;
 
   var exportObj = {
     parameter: paramName,
     description: paramDesc,
-    family: best.family,
-    params: best.params,
-    ks_distance: best.ks,
+    family: e.family,
+    family_label: best.family,
+    params: params,
+    limits: { lower: fit.lower, upper: fit.upper },
+    sum_of_squares: best.ssq,
+    elicited: { values: fit.vals, probabilities: fit.probs },
+    method: 'Least-squares fit to elicited probabilities (port of SHELF 1.13.0 fitdist)',
     n_experts: appState.experts.length || 1,
     aggregation: appState.aggregated ? (appState.aggregated.method === 'log' ? 'log_pool' : 'linear_pool') : 'single_expert',
-    provenance: {
-      tool: 'PriorLab v0.1.0 (Browser)',
-      hash: sha256Hex(JSON.stringify(best.params) + paramName)
-    }
+    provenance: { tool: 'PriorLab (Browser)', sha256: sha256Hex(JSON.stringify({ fit: fit.vals, p: fit.probs, l: fit.lower, u: fit.upper, params: e.params }, infJSON) + paramName) }
   };
 
-  // Certification
-  var cert = 'PASS';
-  if (!best || best.ks > 0.2) cert = 'WARN';
-  if (!best || best.ks >= 999) cert = 'REJECT';
-
+  var cert = best.ssq <= 0.01 ? 'PASS' : 'WARN';
   var certBadge = document.getElementById('certBadge');
-  certBadge.innerHTML = '<span class="badge badge-' + cert.toLowerCase() + '">' + cert + '</span>';
+  certBadge.innerHTML = '<span class="badge badge-' + cert.toLowerCase() + '" title="Sum of squared probability differences ' + (cert === 'PASS' ? '&le;' : '&gt;') + ' 0.01">' + cert + '</span>';
 
   document.getElementById('exportSummary').innerHTML =
-    '<strong>' + best.family + '</strong> | ' + best.paramStr + ' | KS=' + best.ks.toFixed(4);
+    '<strong>' + best.family + '</strong> | ' + best.paramStr + ' | sum of squares=' + best.ssq.toExponential(3);
 
-  // JSON
-  var jsonBlock = document.getElementById('jsonExport');
-  jsonBlock.textContent = JSON.stringify(exportObj, null, 2);
-  var copyBtn1 = document.createElement('button');
-  copyBtn1.className = 'copy-btn';
-  copyBtn1.textContent = 'Copy';
-  copyBtn1.onclick = function() { copyToClipboard('jsonExport'); };
-  jsonBlock.appendChild(copyBtn1);
+  var setBlock = function (id, text) {
+    var block = document.getElementById(id);
+    block.textContent = text;
+    var btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.textContent = 'Copy';
+    btn.onclick = function () { copyToClipboard(id); };
+    block.appendChild(btn);
+  };
+  setBlock('jsonExport', JSON.stringify(exportObj, infJSON, 2));
+  setBlock('rExport', generateRCode({ expert: e, fit: fit, parameter: paramName }));
+  setBlock('pythonExport', generatePythonCode({ expert: e, parameter: paramName }));
 
-  // R code
-  var rBlock = document.getElementById('rExport');
-  rBlock.textContent = generateRCode(exportObj);
-  var copyBtn2 = document.createElement('button');
-  copyBtn2.className = 'copy-btn';
-  copyBtn2.textContent = 'Copy';
-  copyBtn2.onclick = function() { copyToClipboard('rExport'); };
-  rBlock.appendChild(copyBtn2);
-
-  // Python code
-  var pyBlock = document.getElementById('pythonExport');
-  pyBlock.textContent = generatePythonCode(exportObj);
-  var copyBtn3 = document.createElement('button');
-  copyBtn3.className = 'copy-btn';
-  copyBtn3.textContent = 'Copy';
-  copyBtn3.onclick = function() { copyToClipboard('pythonExport'); };
-  pyBlock.appendChild(copyBtn3);
-
-  // TruthCert
   var truthcert = {
     schema: 'TruthCert/1.0',
-    tool: 'PriorLab v0.1.0',
+    tool: 'PriorLab (Browser)',
     timestamp: new Date().toISOString(),
     parameter: paramName,
     description: paramDesc,
     certification: cert,
-    input_hash: exportObj.provenance.hash,
-    prior: {
-      family: best.family,
-      params: best.params,
-      ks_distance: best.ks
-    },
+    input_sha256: exportObj.provenance.sha256,
+    prior: { family: e.family, params: params, limits: exportObj.limits, sum_of_squares: best.ssq },
     n_experts: exportObj.n_experts,
     aggregation: exportObj.aggregation,
-    quantiles_used: getQuantiles()
+    elicited: exportObj.elicited
   };
-
-  var tcBlock = document.getElementById('truthcertExport');
-  tcBlock.textContent = JSON.stringify(truthcert, null, 2);
-  var copyBtn4 = document.createElement('button');
-  copyBtn4.className = 'copy-btn';
-  copyBtn4.textContent = 'Copy';
-  copyBtn4.onclick = function() { copyToClipboard('truthcertExport'); };
-  tcBlock.appendChild(copyBtn4);
+  setBlock('truthcertExport', JSON.stringify(truthcert, infJSON, 2));
+  appState.lastExport = { json: exportObj, r: generateRCode({ expert: e, fit: fit, parameter: paramName }) };
 }
 
 function copyToClipboard(elementId) {
   var el = document.getElementById(elementId);
-  // Get text content excluding button text
   var text = el.textContent;
-  // Remove trailing 'Copy' from copy button
   if (text.endsWith('Copy')) text = text.slice(0, -4).trim();
   navigator.clipboard.writeText(text).then(function() {
     var btn = el.querySelector('.copy-btn');
@@ -1760,39 +2215,32 @@ function loadExample(key) {
 
   document.getElementById('paramName').value = ex.parameter;
   document.getElementById('paramDesc').value = ex.description;
+  document.getElementById('limLower').value = ex.lower === undefined ? '' : String(ex.lower);
+  document.getElementById('limUpper').value = ex.upper === undefined ? '' : String(ex.upper);
 
-  // Load first expert's quantiles into the form
   var q = ex.experts[0].quantiles;
-  document.getElementById('qLower').value = q.lower;
-  document.getElementById('qQ1').value = q.q1;
-  document.getElementById('qMedian').value = q.median;
-  document.getElementById('qQ3').value = q.q3;
-  document.getElementById('qUpper').value = q.upper;
+  var probs = [0.05, 0.25, 0.5, 0.75, 0.95], keys = ['lower', 'q1', 'median', 'q3', 'upper'];
+  Q_ROWS.forEach(function (r, i) {
+    document.getElementById(r[0]).value = String(probs[i]);
+    document.getElementById(r[1]).value = String(q[keys[i]]);
+  });
 
-  // Set method to quantile
   document.getElementById('elicitMethod').value = 'quantile';
   toggleElicitMethod();
 
-  // Clear previous experts and add all from example
   appState.experts = [];
   for (var i = 0; i < ex.experts.length; i++) {
     var e = ex.experts[i];
-    var eq = {
-      lower: e.quantiles.lower, q1: e.quantiles.q1, median: e.quantiles.median,
-      q3: e.quantiles.q3, upper: e.quantiles.upper, lower_p: 0.05, upper_p: 0.95
-    };
-    var fits = fitAllDistributions(eq);
-    var best = selectBestFit(fits);
-    appState.experts.push({
-      id: e.id, label: e.label, quantiles: eq,
-      bestFit: best, allFits: fits, weight: 1.0
-    });
+    var eq = { vals: keys.map(function (k) { return e.quantiles[k]; }), probs: probs.slice(),
+               lower: ex.lower === undefined ? -Infinity : ex.lower, upper: ex.upper === undefined ? Infinity : ex.upper,
+               tdf: strictNumber(document.getElementById('tDf').value) };
+    var made = makeExpert(e.id, e.label, eq);
+    if (!made.error) appState.experts.push(made);
   }
 
   onQuantileChange();
   renderExperts();
 
-  // Reset fitted distributions
   appState.fittedDistributions = [];
   appState.bestFit = null;
 
@@ -1877,15 +2325,13 @@ function runAdvancedDivergence() {
 
 // --- Global sensitivity (JS port from sensitivity.py) ---
 function runAdvancedSensitivity() {
-  var best = appState.bestFit;
-  if (!best || best.family !== 'Normal') {
-    // Fall back: use first expert if available
-    if (appState.experts.length > 0 && appState.experts[0].bestFit.family === 'Normal') {
-      best = appState.experts[0].bestFit;
-    } else {
-      alert('Sensitivity analysis requires a Normal best-fit distribution. Run fitting first or load an example.');
-      return;
-    }
+  // Normal-Normal sweep: uses the fitted Normal distribution (always fitted, as in SHELF), of the current
+  // elicitation if fitted, otherwise of the first expert.
+  var pickNormal = function (fits) { return (fits || []).filter(function (f) { return f.key === 'normal'; })[0]; };
+  var best = pickNormal(appState.fittedDistributions) || (appState.experts.length ? pickNormal(appState.experts[0].allFits) : null);
+  if (!best) {
+    alert('Sensitivity analysis needs a fitted Normal distribution. Run fitting first or load an example.');
+    return;
   }
 
   var mu0 = best.params.mu;
