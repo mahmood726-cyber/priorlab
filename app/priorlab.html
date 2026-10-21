@@ -821,7 +821,9 @@ var M_LN_SQRT_PI = 0.572364942924700087071713675677;
 
 // Compensated (Neumaier) summation: R's sum() accumulates in extended precision.
 function rSum(a) {
-  var s = 0, c = 0;
+  var s = 0, c = 0, plain = 0;
+  for (var k = 0; k < a.length; k++) plain += a[k];
+  if (!isFinite(plain)) return plain;             // Inf / NaN: compensation would turn Inf + finite into NaN
   for (var i = 0; i < a.length; i++) {
     var x = a[i], t = s + x;
     if (Math.abs(s) >= Math.abs(x)) c += (s - t) + x; else c += (x - t) + s;
