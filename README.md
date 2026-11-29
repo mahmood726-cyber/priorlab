@@ -5,7 +5,14 @@ A browser-based interactive tool for Bayesian prior elicitation using SHELF (She
 ## Quick Start
 
 ### Browser App (no installation needed)
-Open `app/priorlab.html` in any modern browser. No server required.
+Open `app/priorlab.html` in any modern browser. No server, no network: the page loads no external scripts.
+
+The browser app fits distributions as SHELF's `fitdist()` does (SHELF 1.13.0): each family's parameters minimise the sum of
+squared differences between fitted and elicited probabilities, using a port of R's `optim()` Nelder-Mead from SHELF's
+starting values; feedback quantiles/probabilities and the linear pool (`plinearpool`, `qlinearpool`) follow SHELF.
+Families: normal, Student-t, gamma, log-normal, log Student-t, beta and the three mirror families (SHELF's skew-normal and
+histogram fits are not offered). Regression tests: `node tests/js/test_shelf_parity.cjs`, `node tests/js/test_ui_smoke.cjs`.
+The Python engine below still uses the earlier method-of-moments fitting.
 
 ### Python Engine
 ```bash
@@ -23,9 +30,10 @@ python -m pytest tests/ -v
 ## Features
 
 - **SHELF Methods**: Quantile elicitation and roulette (chip placement) method
-- **6 Distribution Families**: Normal, Log-Normal, Beta, Gamma, Half-Cauchy, Student-t
-- **Quantile Matching**: Method-of-moments fitting with KS distance ranking
-- **Multi-Expert Aggregation**: Linear pool (arithmetic mean) and logarithmic pool (geometric mean)
+- **9 Distribution Families (browser)**: as SHELF fitdist, with lower/upper limits and Student-t degrees of freedom
+- **Fitting (browser)**: least squares on elicited probabilities, best fit = smallest sum of squares (as SHELF)
+- **Fitting (Python engine)**: method-of-moments with KS distance ranking (6 families incl. Half-Cauchy)
+- **Multi-Expert Aggregation**: Linear pool (SHELF plinearpool/qlinearpool) and logarithmic pool (geometric mean)
 - **Prior-Posterior Preview**: Conjugate Normal-Normal update and numerical grid posterior
 - **Export**: JSON, R code, Python code, TruthCert provenance bundle
 - **3 Built-in Examples**: Treatment effect (log OR), heterogeneity (tau-squared), baseline risk
