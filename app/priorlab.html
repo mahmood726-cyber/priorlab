@@ -2326,6 +2326,23 @@ function runAdvancedDivergence() {
   Plotly.newPlot('advDivergenceChart', [trace], layout, { responsive: true });
 }
 
+// Observed data for the Advanced tab, read with the same strict parsing as the Prior-Posterior Preview.
+// 0 is a valid observed effect; a blank or invalid field is refused with a message, never replaced by a default.
+function readAdvancedData(needSE) {
+  var theta = strictNumber(document.getElementById('dataTheta').value);
+  if (!isFinite(theta)) {
+    alert('Observed effect (theta) must be a number (0 is allowed). Enter it in the Prior-Posterior Preview tab.');
+    return null;
+  }
+  if (!needSE) return { theta: theta };
+  var se = strictNumber(document.getElementById('dataSE').value);
+  if (!isFinite(se) || se <= 0) {
+    alert('Standard error must be a number greater than 0. Enter it in the Prior-Posterior Preview tab.');
+    return null;
+  }
+  return { theta: theta, se: se };
+}
+
 // --- Global sensitivity (JS port from sensitivity.py) ---
 function runAdvancedSensitivity() {
   // Normal-Normal sweep: uses the fitted Normal distribution (always fitted, as in SHELF), of the current
@@ -2339,9 +2356,10 @@ function runAdvancedSensitivity() {
 
   var mu0 = best.params.mu;
   var sigma0 = best.params.sigma;
-  var thetaData = parseFloat(document.getElementById('dataTheta').value) || 0.5;
-  var seData = parseFloat(document.getElementById('dataSE').value) || 0.2;
-  if (seData <= 0) seData = 0.2;
+  var obs = readAdvancedData(true);
+  if (!obs) return;
+  var thetaData = obs.theta;
+  var seData = obs.se;
 
   var nSteps = 30;
   var muLo = mu0 - 2 * sigma0;
@@ -2458,7 +2476,9 @@ function runAdvancedScoring() {
     return;
   }
 
-  var thetaData = parseFloat(document.getElementById('dataTheta').value) || 0.5;
+  var obs = readAdvancedData(false);
+  if (!obs) return;
+  var thetaData = obs.theta;
   var labels = [];
   var crpsVals = [];
   var logVals = [];
